@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Cidade do Caos · Jogos</title>
+<meta name="description" content="Dirija por uma cidade vista de cima, cause caos e fuja da polícia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1c20; color: #fff; font: 15px/1.4 'Inter', system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+#tela { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.bun { font-family: 'Bungee', 'Impact', sans-serif; }
+.sombra { text-shadow: 0 2px 0 #000, 0 0 6px rgba(0,0,0,.8); }
+.hud { position: fixed; z-index: 5; pointer-events: none; }
+#dinheiro { right: max(18px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+#din { font-size: 34px; line-height: 1; color: #ffd23f; }
+#mult { font-size: 18px; color: #ff6a3d; visibility: hidden; }
+#estrelas { display: flex; gap: 4px; }
+#estrelas svg { width: 26px; height: 26px; }
+#estrelas .on { animation: pisca .5s steps(2) infinite; }
+@keyframes pisca { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+#painel { left: max(14px, env(safe-area-inset-left)); top: max(14px, env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; pointer-events: auto; }
+.caixa { background: rgba(0,0,0,.6); border: 2px solid rgba(255,255,255,.2); border-radius: 6px; padding: 7px 11px; }
+.linha { display: flex; align-items: center; gap: 10px; }
+#vida { display: flex; gap: 3px; }
+#vida i { width: 12px; height: 20px; border-radius: 2px; border: 1px solid #000; display: block; }
+#clima { font-size: 13px; color: #cfe0ff; }
+.bt { min-height: 44px; min-width: 44px; padding: 0 11px; border-radius: 6px; border: 2px solid rgba(255,255,255,.25); background: rgba(0,0,0,.6); color: #fff; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; font: 600 14px 'Inter', sans-serif; cursor: pointer; }
+#missao { left: max(14px, env(safe-area-inset-left)); bottom: max(16px, env(safe-area-inset-bottom)); max-width: 420px; background: rgba(0,0,0,.7); border-left: 4px solid #ff6a3d; padding: 8px 12px; }
+#missao .bun { font-size: 13px; color: #ff6a3d; }
+#missao div { font-size: 14px; font-weight: 600; }
+#seta { right: max(18px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); white-space: nowrap; display: flex; align-items: center; gap: 10px; background: rgba(0,0,0,.6); border-radius: 30px; padding: 6px 14px 6px 6px; }
+#seta > span:first-child { width: 40px; height: 40px; border-radius: 50%; background: #ffd23f; display: flex; align-items: center; justify-content: center; }
+#mapa { right: max(18px, env(safe-area-inset-right)); bottom: 86px; width: 150px; height: 150px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); background: rgba(0,0,0,.55); overflow: hidden; }
+#alerta { left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%); font-size: 20px; color: #ff3b3b; display: none; white-space: nowrap; }
+#alerta.on { display: block; animation: pisca .6s steps(2) infinite; }
+#popups { position: fixed; inset: 0; pointer-events: none; z-index: 6; }
+.pop { position: absolute; transform: translate(-50%, -50%); font-family: 'Bungee', sans-serif; font-size: 18px; color: #ffd23f; text-shadow: 0 2px 0 #000; animation: sobe 1.2s ease-out forwards; white-space: nowrap; }
+@keyframes sobe { to { transform: translate(-50%, -150%); opacity: 0; } }
+#aviso { position: fixed; left: 50%; top: 30%; transform: translateX(-50%); font-size: clamp(22px, 5vw, 40px); color: #fff; z-index: 7; text-align: center; pointer-events: none; opacity: 0; transition: opacity .3s; }
+#aviso.on { opacity: 1; }
+
+.toque { position: fixed; z-index: 8; display: none; gap: 12px; bottom: max(18px, env(safe-area-inset-bottom)); }
+body.mobile .toque { display: flex; }
+body.mobile #missao { display: none; }
+body.mobile #seta { bottom: auto; top: 112px; padding: 4px 10px 4px 4px; }
+body.mobile #seta > span:first-child { width: 30px; height: 30px; }
+body.mobile #mapa { width: 92px; height: 92px; bottom: auto; top: 160px; }
+#direcao { left: max(14px, env(safe-area-inset-left)); }
+#pedais { right: max(14px, env(safe-area-inset-right)); align-items: flex-end; }
+.tb { width: 76px; height: 76px; border-radius: 50%; border: 3px solid rgba(255,255,255,.4); background: rgba(0,0,0,.45); color: #fff; font: 700 13px 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.tb.on { background: rgba(255,210,63,.45); }
+#acel { width: 88px; height: 88px; border-color: #3cd06a; }
+#freio { border-color: #ff5a5a; }
+#freiomao { width: 60px; height: 60px; font-size: 11px; }
+
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 20; }
+.modal.on { display: flex; }
+.dlg { width: min(480px, 100%); max-height: 100%; overflow-y: auto; background: #16181c; border: 2px solid #ffd23f; border-radius: 10px; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.dlg h1, .dlg h2 { margin: 0; font-family: 'Bungee', sans-serif; font-weight: 400; color: #ffd23f; }
+.dlg h1 { font-size: clamp(30px, 7vw, 42px); line-height: 1; }
+.dlg p { margin: 0; color: #cfd4da; }
+.dlg ul { margin: 0; padding-left: 18px; color: #cfd4da; font-size: 14px; }
+.principal { min-height: 54px; border-radius: 8px; background: #ffd23f; color: #111; border: 0; font: 400 20px 'Bungee', sans-serif; cursor: pointer; }
+.dlg a { color: #9fc6ff; text-align: center; }
+</style>
+</head>
+<body>
+<canvas id="tela" aria-label="Cidade vista de cima"></canvas>
+
+<div class="hud" id="painel">
+  <div class="linha">
+    <a class="bt" href="../../" aria-label="Voltar ao site"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+    <button class="bt" id="btnPausa" aria-label="Pausar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button class="bt" id="btnSom" aria-label="Som">Som</button>
+  </div>
+  <div class="caixa linha"><span class="bun" style="font-size:14px">CARRO</span><div id="vida" aria-label="Estado do carro"></div></div>
+  <div class="caixa" id="clima">Ensolarado · 14:00</div>
+</div>
+
+<div class="hud sombra" id="dinheiro">
+  <span class="bun" id="din">$ 0</span>
+  <span class="bun" id="mult">CAOS x2</span>
+  <div id="estrelas" aria-label="Nível de procurado"></div>
+</div>
+<div class="hud bun sombra" id="alerta">POLÍCIA NA SUA COLA!</div>
+<div class="hud" id="missao"><span class="bun">MISSÃO</span><div id="missaoTx">Cause caos pela cidade e junte dinheiro.</div></div>
+<canvas class="hud" id="mapa" width="300" height="300"></canvas>
+<div class="hud" id="seta"><span><svg id="setaSvg" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L19 19 L12 15 L5 19 Z" fill="#1a1c20"/></svg></span><div style="display:flex;flex-direction:column"><span style="font-size:12px;color:#cfd4da">Oficina de pintura</span><b id="setaDist">0 m</b></div></div>
+<div id="popups"></div>
+<div id="aviso" class="bun sombra"></div>
+
+<div class="toque" id="direcao"><button class="tb" id="esq" aria-label="Virar à esquerda"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button><button class="tb" id="dir" aria-label="Virar à direita"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button></div>
+<div class="toque" id="pedais"><button class="tb" id="freiomao">FREIO DE MÃO</button><button class="tb" id="freio">FREIO</button><button class="tb" id="acel">ACELERA</button></div>
+
+<div class="modal on" id="dlgInicio" role="dialog" aria-modal="true" aria-labelledby="tInicio">
+  <div class="dlg">
+    <h1 id="tInicio">CIDADE DO CAOS</h1>
+    <p>Pegue o carro, cause o máximo de caos e não deixe a polícia te prender.</p>
+    <ul>
+      <li>Batidas, carros destruídos e sustos em pedestres valem dinheiro. Em sequência, o multiplicador sobe.</li>
+      <li>Quanto mais caos, mais viaturas vêm atrás de você. Se parar com elas em cima, você é preso.</li>
+      <li>Na oficina de pintura, a polícia perde seu rastro e o carro é consertado (custa $ 2.000).</li>
+      <li>O clima muda: na chuva o carro escorrega, à noite só os faróis iluminam.</li>
+    </ul>
+    <p id="controles" style="font-size:13px">W/↑ acelera · S/↓ freia e dá ré · A D ou ← → viram · Espaço = freio de mão · P pausa</p>
+    <p id="recorde" style="font-size:13px"></p>
+    <button class="principal" id="btnJogar">JOGAR</button>
+  </div>
+</div>
+<div class="modal" id="dlgPausa" role="dialog" aria-modal="true" aria-labelledby="tPausa"><div class="dlg" style="text-align:center"><h2 id="tPausa">PAUSA</h2><button class="principal" id="btnContinuar">CONTINUAR</button><a href="../../">Sair do jogo</a></div></div>
+<div class="modal" id="dlgFim" role="dialog" aria-modal="true" aria-labelledby="tFim"><div class="dlg" style="text-align:center"><h1 id="tFim">PRESO!</h1><p id="fimTx"></p><button class="principal" id="btnDeNovo">JOGAR DE NOVO</button><a href="../../">Voltar ao site</a></div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const cv = $('tela'), g = cv.getContext('2d');
+const MOBILE = matchMedia('(pointer: coarse)').matches;
+if (MOBILE) { document.body.classList.add('mobile'); $('controles').textContent = 'Use os botões: setas para virar, ACELERA, FREIO (segure para dar ré) e FREIO DE MÃO para derrapar.'; }
+const ler = (k, d) => { try { const v = localStorage.getItem('caos-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+const salvar = (k, v) => { try { localStorage.setItem('caos-' + k, JSON.stringify(v)); } catch {} };
+
+let W = 0, H = 0, DPR = 1;
+function dimensionar() { DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; luz.width = W; luz.height = H; }
+const luz = document.createElement('canvas'), gl = luz.getContext('2d');
+addEventListener('resize', dimensionar); dimensionar();
+
+// ================= Cidade =================
+const NB = 9, BL = 380, RW = 124, PASSO = BL + RW, MUNDO = NB * PASSO + RW, CAL = 22;
+let sem = 20251128; const rnd = () => (sem = (sem * 16807) % 2147483647) / 2147483647; const R = (a, b) => a + rnd() * (b - a);
+const roadPos = k => k * PASSO;               // borda superior/esquerda da rua k
+const roadCentro = k => k * PASSO + RW / 2;
+const predios = [], arvores = [], quadras = [], oficinas = [], postes = [];
+const CORES = ['#8a5a44', '#6a6f78', '#9a8a6a', '#5a6a5a', '#7a6a8a', '#a07050', '#5d6670', '#806050', '#4f5f70'];
+const TELHADOS = ['#4a4c50', '#5a4a40', '#3e4a44', '#55534c', '#4a4452', '#505a5e'];
+for (let i = 0; i < NB; i++) for (let j = 0; j < NB; j++) {
+  const x0 = roadPos(i) + RW, y0 = roadPos(j) + RW, q = { x: x0, y: y0, w: BL, h: BL, tipo: 'predios' };
+  const r = rnd();
+  if ((i === 4 && j === 4) || r < 0.1) q.tipo = 'parque';
+  quadras.push(q);
+  const m = CAL + 6;
+  if (q.tipo === 'parque') {
+    for (let k = 0; k < 14; k++) arvores.push({ x: R(x0 + 40, x0 + BL - 40), y: R(y0 + 40, y0 + BL - 40), r: R(16, 26) });
+    continue;
+  }
+  let x = x0 + m;
+  while (x < x0 + BL - m - 50) {
+    const w = Math.min(R(80, 170), x0 + BL - m - x); if (w < 50) break;
+    let y = y0 + m;
+    while (y < y0 + BL - m - 50) {
+      const h = Math.min(R(80, 160), y0 + BL - m - y); if (h < 50) break;
+      predios.push({ x, y, w: w - 8, h: h - 8, alt: R(30, 170), cor: CORES[Math.floor(rnd() * CORES.length)], teto: TELHADOS[Math.floor(rnd() * TELHADOS.length)], det: Array.from({ length: 3 }, () => [rnd(), rnd(), rnd()]), jan: Math.floor(rnd() * 1e6) });
+      y += h;
+    }
+    x += w;
+  }
+}
+// oficinas de pintura (portões nas calçadas, de frente para a rua)
+for (const [i, j] of [[1, 1], [6, 2], [2, 6], [7, 7]]) {
+  const x = roadPos(i) + RW + BL / 2, y = roadPos(j) + RW + 8;
+  oficinas.push({ x, y: y + 14, w: 90, h: 46 });
+  for (let k = predios.length - 1; k >= 0; k--) { const p = predios[k]; if (p.x < x + 70 && p.x + p.w > x - 70 && p.y < y + 90 && p.y + p.h > y - 10) predios.splice(k, 1); }
+}
+for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) postes.push({ x: roadPos(i) - 10, y: roadPos(j) - 10 });
+
+// grade de prédios para colisão rápida
+const CEL = 128, NC = Math.ceil(MUNDO / CEL), grade = Array.from({ length: NC * NC }, () => []);
+for (const p of predios) for (let cx = Math.floor(p.x / CEL); cx <= Math.floor((p.x + p.w) / CEL); cx++) for (let cy = Math.floor(p.y / CEL); cy <= Math.floor((p.y + p.h) / CEL); cy++) if (cx >= 0 && cy >= 0 && cx < NC && cy < NC) grade[cy * NC + cx].push(p);
+function prediosPerto(x, y) { const cx = Math.floor(x / CEL), cy = Math.floor(y / CEL), out = []; for (let a = cx - 1; a <= cx + 1; a++) for (let b = cy - 1; b <= cy + 1; b++) if (a >= 0 && b >= 0 && a < NC && b < NC) for (const p of grade[b * NC + a]) if (!out.includes(p)) out.push(p); return out; }
+const naRua = (x, y) => { const mx = ((x % PASSO) + PASSO) % PASSO, my = ((y % PASSO) + PASSO) % PASSO; return mx < RW || my < RW; };
+
+// texturas
+function padrao(base, v, n) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, 128, 128); for (let i = 0; i < n; i++) { const t = (Math.random() - 0.5) * v; x.fillStyle = t > 0 ? `rgba(255,255,255,${t})` : `rgba(0,0,0,${-t})`; x.fillRect(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 2, 1 + Math.random() * 2); } return g.createPattern(c, 'repeat'); }
+const PAT = { asfalto: padrao('#2a2c30', 0.12, 900), calcada: padrao('#45484d', 0.1, 700), grama: padrao('#3c5a2c', 0.15, 900) };
+
+// ================= Veículos =================
+const TIPOS = {
+  esportivo: { L: 46, Wd: 22, vmax: 430, acc: 330, cor: '#d0202a' },
+  carro: { L: 44, Wd: 22, vmax: 150, acc: 140 },
+  taxi: { L: 44, Wd: 22, vmax: 150, acc: 140, cor: '#e8c22a' },
+  onibus: { L: 88, Wd: 28, vmax: 110, acc: 80, cor: '#c8c8c8' },
+  caminhao: { L: 70, Wd: 26, vmax: 115, acc: 90 },
+  policia: { L: 46, Wd: 22, vmax: 400, acc: 310, cor: '#1a1a1a' }
+};
+const CORES_CARRO = ['#3d6fb0', '#d8d8d8', '#5a3a8a', '#2a8a5a', '#a03a2a', '#3a3a3a', '#d86a2a', '#9a9a9a', '#6a2a2a', '#2a6a6a', '#e0d0a0'];
+function novoVeiculo(tipo, x, y, ang) {
+  const t = TIPOS[tipo];
+  return { tipo, x, y, ang, vx: 0, vy: 0, L: t.L, Wd: t.Wd, vmax: t.vmax, acc: t.acc, cor: t.cor || CORES_CARRO[Math.floor(Math.random() * CORES_CARRO.length)], vida: tipo === 'onibus' ? 160 : 100, morto: false, fogo: 0, ia: null, preso: 0, pisca: 0 };
+}
+let jog, carros, policia, pedestres, particulas, marcas, destrocos;
+
+// física arcade
+function dirigir(v, acel, volante, freioMao, dt, grip) {
+  const fx = Math.cos(v.ang), fy = Math.sin(v.ang), rx = -fy, ry = fx;
+  let vf = v.vx * fx + v.vy * fy, vl = v.vx * rx + v.vy * ry;
+  if (acel > 0) vf += v.acc * acel * dt * (vf < 0 ? 2.2 : 1);
+  else if (acel < 0) vf += (vf > 10 ? 520 : v.acc * 0.6) * acel * dt;
+  vf *= Math.exp(-0.25 * dt);
+  if (!acel) vf *= Math.exp(-0.9 * dt);
+  const vmax = v.vmax * (v === jog && v.vida < 30 ? 0.75 : 1);
+  vf = Math.max(-vmax * 0.35, Math.min(vmax, vf));
+  const g2 = freioMao ? grip * 0.18 : grip;
+  vl *= Math.exp(-g2 * dt);
+  if (freioMao) vf *= Math.exp(-1.2 * dt);
+  const giro = volante * 2.9 * Math.min(1, Math.abs(vf) / 120) * Math.sign(vf || 1) * (freioMao ? 1.35 : 1);
+  v.ang += giro * dt;
+  v.vx = fx * vf + rx * vl; v.vy = fy * vf + ry * vl;
+  v.x += v.vx * dt; v.y += v.vy * dt;
+  v.vf = vf; v.vl = vl;
+  return Math.abs(vl);
+}
+const circulos = v => { const fx = Math.cos(v.ang), fy = Math.sin(v.ang), d = v.L / 2 - v.Wd / 2; const out = []; const n = v.L > 60 ? 3 : 2; for (let i = 0; i < n; i++) { const t = n === 1 ? 0 : -d + (2 * d) * i / (n - 1); out.push([v.x + fx * t, v.y + fy * t]); } return out; };
+function colidirPredios(v) {
+  let impacto = 0; const r = v.Wd / 2 + 1;
+  for (const p of prediosPerto(v.x, v.y)) for (const c of circulos(v)) {
+    const qx = Math.max(p.x, Math.min(c[0], p.x + p.w)), qy = Math.max(p.y, Math.min(c[1], p.y + p.h));
+    const dx = c[0] - qx, dy = c[1] - qy, d = Math.hypot(dx, dy);
+    if (d >= r) continue;
+    let nx, ny;
+    if (d > 0.001) { nx = dx / d; ny = dy / d; } else { const l = c[0] - p.x, rr = p.x + p.w - c[0], t = c[1] - p.y, b = p.y + p.h - c[1], m = Math.min(l, rr, t, b); nx = m === l ? -1 : m === rr ? 1 : 0; ny = m === t ? -1 : m === b ? 1 : 0; }
+    const pen = r - d; v.x += nx * pen; v.y += ny * pen;
+    const vn = v.vx * nx + v.vy * ny;
+    if (vn < 0) { v.vx -= 1.35 * vn * nx; v.vy -= 1.35 * vn * ny; v.vx *= 0.85; v.vy *= 0.85; impacto = Math.max(impacto, -vn); }
+  }
+  v.x = Math.max(10, Math.min(MUNDO - 10, v.x)); v.y = Math.max(10, Math.min(MUNDO - 10, v.y));
+  return impacto;
+}
+function colidirCarros(lista) {
+  for (let i = 0; i < lista.length; i++) for (let j = i + 1; j < lista.length; j++) {
+    const a = lista[i], b = lista[j];
+    if (Math.abs(a.x - b.x) > 100 || Math.abs(a.y - b.y) > 100) continue;
+    for (const ca of circulos(a)) for (const cb of circulos(b)) {
+      const dx = cb[0] - ca[0], dy = cb[1] - ca[1], d = Math.hypot(dx, dy), min = (a.Wd + b.Wd) / 2;
+      if (d >= min || d === 0) continue;
+      const nx = dx / d, ny = dy / d, pen = (min - d) / 2;
+      const ma = a.morto ? 4 : a.L / 46, mb = b.morto ? 4 : b.L / 46, tot = ma + mb;
+      a.x -= nx * pen * 2 * mb / tot; a.y -= ny * pen * 2 * mb / tot; b.x += nx * pen * 2 * ma / tot; b.y += ny * pen * 2 * ma / tot;
+      const rel = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
+      if (rel <= 0) continue;
+      const imp = rel * 1.25 / tot;
+      a.vx -= imp * mb * nx; a.vy -= imp * mb * ny; b.vx += imp * ma * nx; b.vy += imp * ma * ny;
+      bateu(a, b, rel);
+    }
+  }
+}
+
+// ================= Caos e polícia =================
+let dinheiro, calor, combo, comboT, semEvento, tempoJogo, estado = 'menu', tremor, buscaT;
+const NIVEIS_PROC = [0, 12, 35, 75, 130, 210, 300];
+const procurado = () => { let n = 0; for (let i = 1; i < NIVEIS_PROC.length; i++) if (calor >= NIVEIS_PROC[i]) n = i; return n; };
+function caos(valor, calorAdd, x, y, texto) {
+  combo = comboT > 0 ? Math.min(8, combo + 1) : 1; comboT = 4;
+  const ganho = Math.round(valor * combo);
+  dinheiro += ganho; calor += calorAdd; semEvento = 0;
+  popup(x, y, (texto ? texto + ' ' : '') + '+$' + ganho);
+}
+function bateu(a, b, forca) {
+  const dano = Math.max(0, forca - 60) * 0.18 * (a === jog || b === jog ? 1 : 0.35);
+  if (dano <= 0) return;
+  for (const v of [a, b]) if (!v.morto) { v.vida -= dano * (v === jog ? 0.3 : 1); if (v.ia) v.ia.panico = 3; }
+  if (a === jog || b === jog) {
+    const outro = a === jog ? b : a;
+    tremor = Math.min(14, tremor + forca / 40); somBatida(forca);
+    if (!outro.morto) caos(outro.tipo === 'policia' ? 30 : 60, outro.tipo === 'policia' ? 4 : 5, outro.x, outro.y);
+  } else if (forca > 120) somBatida(forca * 0.5);
+}
+function explodir(v) {
+  v.morto = true; v.fogo = 7; v.vx *= 0.3; v.vy *= 0.3;
+  for (let i = 0; i < 40; i++) { const a = Math.random() * 7, s = 60 + Math.random() * 260; particulas.push({ x: v.x, y: v.y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, vida: 0.4 + Math.random() * 0.6, max: 1, cor: Math.random() < 0.5 ? '#ffb020' : '#ff5a1a', r: 3 + Math.random() * 5 }); }
+  particulas.push({ x: v.x, y: v.y, vx: 0, vy: 0, vida: 0.4, max: 0.4, onda: 120 });
+  marcas.push({ tipo: 'queimado', x: v.x, y: v.y, r: 40, vida: 60 });
+  tremor = 18; somExplosao();
+  for (const o of [jog, ...carros, ...policia]) if (o !== v && !o.morto) { const d = Math.hypot(o.x - v.x, o.y - v.y); if (d < 110) { o.vida -= (110 - d) * (o === jog ? 0.25 : 0.5); const k = (110 - d) * 3 / (d || 1); o.vx += (o.x - v.x) * k / 60; o.vy += (o.y - v.y) * k / 60; } }
+  for (const p of pedestres) { const d = Math.hypot(p.x - v.x, p.y - v.y); if (d < 120) derrubar(p, (p.x - v.x) / (d || 1) * 200, (p.y - v.y) / (d || 1) * 200, false); }
+  if (v !== jog) caos(v.tipo === 'policia' ? 900 : 400, v.tipo === 'policia' ? 40 : 22, v.x, v.y, 'BUM!');
+}
+function derrubar(p, vx, vy, pontua) {
+  if (p.caido > 0) return;
+  p.caido = 2.5; p.vx = vx; p.vy = vy; p.fuga = 0;
+  if (pontua) caos(80, 8, p.x, p.y);
+}
+
+// ================= Pedestres =================
+function novoPedestre() {
+  const q = quadras[Math.floor(Math.random() * quadras.length)], lado = Math.floor(Math.random() * 4), t = Math.random();
+  const per = (lado, t) => lado === 0 ? [q.x + t * q.w, q.y + 10] : lado === 1 ? [q.x + q.w - 10, q.y + t * q.h] : lado === 2 ? [q.x + q.w - t * q.w, q.y + q.h - 10] : [q.x + 10, q.y + q.h - t * q.h];
+  const [x, y] = per(lado, t);
+  return { q, lado, t, per, x, y, vx: 0, vy: 0, vel: 22 + Math.random() * 18, cor: ['#c0392b', '#2c6fb0', '#e8c22a', '#eee', '#3a8a4a', '#8a4ab0'][Math.floor(Math.random() * 6)], pele: ['#3a2a1a', '#e0b080', '#7a4a2a', '#c8946a'][Math.floor(Math.random() * 4)], caido: 0, fuga: 0, fase: Math.random() * 6 };
+}
+
+// ================= Trânsito =================
+const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+function faixa(dir, k) { // coordenada da faixa da rua k para o sentido dir (mão direita)
+  if (dir === 0) return roadPos(k) + RW * 0.74; if (dir === 2) return roadPos(k) + RW * 0.26;
+  if (dir === 1) return roadPos(k) + RW * 0.26; return roadPos(k) + RW * 0.74;
+}
+function novoTransito(longe) {
+  for (let tent = 0; tent < 20; tent++) {
+    const dir = Math.floor(Math.random() * 4), k = Math.floor(Math.random() * (NB + 1)), horiz = dir % 2 === 0;
+    let x, y; const s = Math.random() * MUNDO;
+    if (horiz) { x = s; y = faixa(dir, k); } else { y = s; x = faixa(dir, k); }
+    if (longe) { const d = Math.hypot(x - jog.x, y - jog.y); if (d < Math.max(W, H) * 0.7 || d > Math.max(W, H) * 1.6) continue; }
+    const r = Math.random(), tipo = r < 0.12 ? 'taxi' : r < 0.2 ? 'onibus' : r < 0.28 ? 'caminhao' : 'carro';
+    const v = novoVeiculo(tipo, x, y, Math.atan2(DIRS[dir][1], DIRS[dir][0]));
+    v.ia = { dir, k, alvoVel: 90 + Math.random() * 50, panico: 0, decidido: -1 };
+    const vel = v.ia.alvoVel; v.vx = DIRS[dir][0] * vel; v.vy = DIRS[dir][1] * vel;
+    return v;
+  }
+  return null;
+}
+function iaTransito(v, dt) {
+  const ia = v.ia, [dx, dy] = DIRS[ia.dir], horiz = dx !== 0;
+  const pos = horiz ? v.x : v.y;
+  // cruzamento à frente: decide para onde virar
+  const prox = Math.round((pos - RW / 2) / PASSO);
+  const centro = roadCentro(prox);
+  if (ia.decidido !== prox && Math.abs(pos - centro) < 14 && (pos - centro) * (horiz ? dx : dy) >= 0) {
+    ia.decidido = prox;
+    const opcoes = [ia.dir, (ia.dir + 1) % 4, (ia.dir + 3) % 4].filter(d => { const [ex, ey] = DIRS[d]; const nx = v.x + ex * PASSO, ny = v.y + ey * PASSO; return nx > 0 && ny > 0 && nx < MUNDO && ny < MUNDO; });
+    const nova = Math.random() < 0.55 && opcoes.includes(ia.dir) ? ia.dir : opcoes[Math.floor(Math.random() * opcoes.length)];
+    if (nova !== ia.dir) { ia.k = prox; ia.dir = nova; }
+  }
+  const [ex, ey] = DIRS[ia.dir], lane = faixa(ia.dir, ia.k);
+  const tx = ex !== 0 ? v.x + ex * 70 : lane, ty = ey !== 0 ? v.y + ey * 70 : lane;
+  let desejado = Math.atan2(ty - v.y, tx - v.x), dif = Math.atan2(Math.sin(desejado - v.ang), Math.cos(desejado - v.ang));
+  const volante = Math.max(-1, Math.min(1, dif * 2.2));
+  // freia se houver alguém à frente
+  let alvo = ia.alvoVel * (ia.panico > 0 ? 1.8 : 1);
+  const fx = Math.cos(v.ang), fy = Math.sin(v.ang);
+  for (const o of [jog, ...carros, ...policia]) {
+    if (o === v) continue; const ox = o.x - v.x, oy = o.y - v.y, f = ox * fx + oy * fy, l = Math.abs(-ox * fy + oy * fx);
+    if (f > 0 && f < 50 + v.L && l < 22) alvo = Math.min(alvo, o.morto ? 0 : Math.max(0, (f - v.L) * 1.5));
+  }
+  const vf = v.vx * fx + v.vy * fy;
+  const acel = vf < alvo - 5 ? 0.8 : vf > alvo + 5 ? -0.8 : 0;
+  ia.panico = Math.max(0, ia.panico - dt);
+  dirigir(v, acel, volante, false, dt, 9);
+}
+function iaPolicia(v, dt) {
+  // persegue o jogador; mira um ponto na frente dele e desvia de prédios
+  const prev = jog.x + jog.vx * 0.4, prevY = jog.y + jog.vy * 0.4;
+  let alvoX = prev, alvoY = prevY;
+  const d = Math.hypot(jog.x - v.x, jog.y - v.y);
+  // sem linha reta: vai pelo centro da rua mais próxima
+  if (!visao(v.x, v.y, jog.x, jog.y)) {
+    const kx = Math.round((v.x - RW / 2) / PASSO), ky = Math.round((v.y - RW / 2) / PASSO);
+    const cx = roadCentro(kx), cy = roadCentro(ky);
+    const naV = Math.abs(v.x - cx) < RW / 2, naH = Math.abs(v.y - cy) < RW / 2;
+    if (naV && (!naH || Math.abs(jog.y - v.y) > Math.abs(jog.x - v.x))) { alvoX = cx; alvoY = v.y + Math.sign(jog.y - v.y) * 120; }
+    else if (naH) { alvoY = cy; alvoX = v.x + Math.sign(jog.x - v.x) * 120; }
+    else { alvoX = cx; alvoY = cy; }
+  }
+  const desejado = Math.atan2(alvoY - v.y, alvoX - v.x), dif = Math.atan2(Math.sin(desejado - v.ang), Math.cos(desejado - v.ang));
+  let acel = Math.abs(dif) > 2.2 ? -0.6 : 1;
+  if (v.preso > 1.2) { acel = -1; v.preso -= dt * 2; }
+  const vf = v.vx * Math.cos(v.ang) + v.vy * Math.sin(v.ang);
+  if (Math.abs(vf) < 25 && acel > 0) v.preso += dt; else v.preso = Math.max(0, v.preso - dt);
+  const vol = acel < 0 && v.preso > 0.5 ? -Math.sign(dif) : Math.max(-1, Math.min(1, dif * 2.5));
+  if (d < 130) acel = Math.min(acel, Math.abs(jog.vf || 0) < 60 ? 0.25 : 0.6);
+  dirigir(v, acel, vol, Math.abs(dif) > 1.2 && vf > 180, dt, grip());
+  v.pisca += dt;
+}
+function visao(x0, y0, x1, y1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 40);
+  for (let i = 1; i < n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; if (!naRua(x, y)) return false; }
+  return true;
+}
+function novaViatura() {
+  for (let t = 0; t < 30; t++) {
+    const a = Math.random() * Math.PI * 2, d = Math.max(W, H) * 0.75 + Math.random() * 200;
+    let x = jog.x + Math.cos(a) * d, y = jog.y + Math.sin(a) * d;
+    const kx = Math.round((x - RW / 2) / PASSO), ky = Math.round((y - RW / 2) / PASSO);
+    if (Math.random() < 0.5) x = roadCentro(Math.max(0, Math.min(NB, kx))); else y = roadCentro(Math.max(0, Math.min(NB, ky)));
+    if (x < 20 || y < 20 || x > MUNDO - 20 || y > MUNDO - 20 || !naRua(x, y)) continue;
+    const v = novoVeiculo('policia', x, y, Math.atan2(jog.y - y, jog.x - x));
+    return v;
+  }
+  return null;
+}
+
+// ================= Clima =================
+const CLIMAS = [
+  { nome: 'Ensolarado', noite: 0, chuva: 0, neblina: 0, grip: 9 },
+  { nome: 'Chuva forte', noite: 0.25, chuva: 1, neblina: 0, grip: 4.2 },
+  { nome: 'Neblina', noite: 0.1, chuva: 0, neblina: 1, grip: 8 },
+  { nome: 'Noite', noite: 1, chuva: 0, neblina: 0, grip: 9 },
+  { nome: 'Noite com chuva', noite: 1, chuva: 1, neblina: 0, grip: 4.2 }
+];
+let clima, climaAlvo, climaT, hora, gotas = [];
+const grip = () => clima.grip;
+function mudarClima(i) { climaAlvo = { ...CLIMAS[i] }; climaT = 70 + Math.random() * 60; hora = CLIMAS[i].noite > 0.5 ? 21 + Math.random() * 2 : 9 + Math.random() * 7; aviso(CLIMAS[i].nome.toUpperCase(), 1600); }
+
+// ================= Partida =================
+function nova() {
+  const k = 4, j = 5;
+  jog = novoVeiculo('esportivo', roadCentro(k) + 20, roadPos(j) + RW + BL * 0.5, -Math.PI / 2);
+  jog.x = faixa(3, k); jog.y = roadPos(j) + RW + 200; jog.y = roadCentro(j) + 120; jog.x = faixa(3, 4);
+  carros = []; policia = []; pedestres = []; particulas = []; marcas = []; destrocos = [];
+  for (let i = 0; i < 26; i++) { const v = novoTransito(false); if (v && Math.hypot(v.x - jog.x, v.y - jog.y) > 160) carros.push(v); }
+  for (let i = 0; i < 140; i++) pedestres.push(novoPedestre());
+  dinheiro = 0; calor = 0; combo = 0; comboT = 0; semEvento = 0; tempoJogo = 0; tremor = 0; buscaT = 0;
+  const ci = Math.floor(Math.random() * CLIMAS.length); clima = { ...CLIMAS[ci] }; climaAlvo = { ...clima }; climaT = 80 + Math.random() * 40;
+  hora = clima.noite > 0.5 ? 22 : 13;
+  cam.x = jog.x; cam.y = jog.y;
+  estado = 'jogando';
+  aviso(clima.nome.toUpperCase(), 1800);
+}
+
+// ================= Entrada =================
+const tecla = {};
+addEventListener('keydown', e => {
+  tecla[e.key.toLowerCase()] = true;
+  if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(e.key.toLowerCase())) e.preventDefault();
+  if ((e.key === 'p' || e.key === 'P' || e.key === 'Escape') && (estado === 'jogando' || estado === 'pausa')) pausar();
+});
+addEventListener('keyup', e => { tecla[e.key.toLowerCase()] = false; });
+const botao = {};
+for (const id of ['esq', 'dir', 'acel', 'freio', 'freiomao']) {
+  const b = $(id);
+  const on = e => { e.preventDefault(); botao[id] = true; b.classList.add('on'); };
+  const off = () => { botao[id] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+}
+function pausar() {
+  if (estado === 'jogando') { estado = 'pausa'; $('dlgPausa').classList.add('on'); }
+  else if (estado === 'pausa') { estado = 'jogando'; $('dlgPausa').classList.remove('on'); ultimo = performance.now(); }
+}
+$('btnPausa').onclick = pausar; $('btnContinuar').onclick = pausar;
+document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'jogando') pausar(); });
+$('btnJogar').onclick = () => { $('dlgInicio').classList.remove('on'); acordarSom(); nova(); };
+$('btnDeNovo').onclick = () => { $('dlgFim').classList.remove('on'); nova(); };
+
+// ================= Som =================
+let audio = null, som = ler('som', true), motor = null;
+function acordarSom() { if (!som) return; try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); if (!motor) { const o = audio.createOscillator(), f = audio.createBiquadFilter(), g2 = audio.createGain(); o.type = 'sawtooth'; o.frequency.value = 40; f.type = 'lowpass'; f.frequency.value = 400; g2.gain.value = 0.03; o.connect(f).connect(g2).connect(audio.destination); o.start(); motor = { o, g: g2 }; } } catch { audio = null; } }
+function ruido(dur, freq, vol, tipo) { if (!som || !audio) return; const t = audio.currentTime, b = audio.createBuffer(1, audio.sampleRate * dur, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2); const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g2 = audio.createGain(); s.buffer = b; f.type = tipo || 'lowpass'; f.frequency.value = freq; g2.gain.value = vol; s.connect(f).connect(g2).connect(audio.destination); s.start(t); }
+const somBatida = f => ruido(0.25, 900, Math.min(0.5, f / 600));
+const somExplosao = () => { ruido(1.2, 300, 0.7); ruido(0.4, 1500, 0.3); };
+let sireneFase = 0;
+function desenharSom() { $('btnSom').textContent = som ? 'Som' : 'Mudo'; if (motor) motor.g.gain.value = som ? 0.03 : 0; }
+$('btnSom').onclick = () => { som = !som; salvar('som', som); if (som) acordarSom(); desenharSom(); };
+desenharSom();
+
+// ================= HUD =================
+function popup(x, y, txt) {
+  const s = toTela(x, y); if (s[0] < -50 || s[1] < -50 || s[0] > W + 50 || s[1] > H + 50) return;
+  const el = document.createElement('div'); el.className = 'pop'; el.textContent = txt; el.style.left = s[0] + 'px'; el.style.top = s[1] + 'px';
+  $('popups').appendChild(el); setTimeout(() => el.remove(), 1200);
+}
+let avisoT;
+function aviso(t, ms) { const el = $('aviso'); el.textContent = t; el.classList.add('on'); clearTimeout(avisoT); avisoT = setTimeout(() => el.classList.remove('on'), ms || 2000); }
+let hudCache = '';
+function atualizarHUD() {
+  const p = procurado(), vida = Math.max(0, Math.ceil(jog.vida / 20));
+  const chave = [Math.floor(dinheiro), combo, p, vida, Math.floor(hora * 4), clima.nome, policia.length].join('|');
+  if (chave === hudCache) return; hudCache = chave;
+  $('din').textContent = '$ ' + Math.floor(dinheiro).toLocaleString('pt-BR');
+  $('mult').textContent = 'CAOS x' + combo; $('mult').style.visibility = combo >= 2 ? 'visible' : 'hidden';
+  $('estrelas').innerHTML = [0, 1, 2, 3, 4, 5].map(i => `<svg viewBox="0 0 24 24" class="${i < p ? 'on' : ''}" style="opacity:${i < p ? 1 : 0.35}"><path d="M5 18 L5 13 A7 7 0 0 1 19 13 L19 18 Z" fill="${i < p ? (i % 2 ? '#2a6aff' : '#ff2a2a') : '#555'}" stroke="#000" stroke-width="1.5"/><rect x="3" y="18" width="18" height="3" rx="1" fill="#222" stroke="#000"/><circle cx="12" cy="12" r="2.4" fill="#fff"/></svg>`).join('');
+  $('vida').innerHTML = [0, 1, 2, 3, 4].map(i => `<i style="background:${i < vida ? (vida <= 1 ? '#ff4a3a' : '#3cd06a') : '#333'}"></i>`).join('');
+  const hh = Math.floor(hora), mm = Math.floor((hora % 1) * 60);
+  $('clima').textContent = `${clima.nome} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${clima.chuva > 0.5 ? ' · pista escorregadia' : ''}`;
+  $('alerta').classList.toggle('on', p >= 2 && policia.some(v => !v.morto && Math.hypot(v.x - jog.x, v.y - jog.y) < 400));
+  $('missaoTx').textContent = p === 0 ? 'Cause caos pela cidade: bata em carros e faça explosões.' : p < 3 ? 'A polícia está de olho. Continue o caos ou despiste as viaturas.' : 'Procurado! Fuja ou vá à oficina de pintura para sumir do radar ($ 2.000).';
+}
+
+// ================= Câmera e desenho =================
+const cam = { x: 0, y: 0, z: 1 };
+const toTela = (x, y) => [(x - cam.x) * cam.z + W / 2, (y - cam.y) * cam.z + H / 2];
+function sombrear(hex, f) { const n = parseInt(hex.slice(1), 16); return `rgb(${Math.min(255, (n >> 16) * f) | 0},${Math.min(255, ((n >> 8) & 255) * f) | 0},${Math.min(255, (n & 255) * f) | 0})`; }
+function rrect(x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+function desenharCarro(v) {
+  g.save(); g.translate(v.x, v.y); g.rotate(v.ang + Math.PI / 2);
+  const L = v.L, Wd = v.Wd, cor = v.morto ? '#2a2624' : v.cor;
+  g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(-Wd / 2 + 4, -L / 2 + 5, Wd, L);
+  const gr = g.createLinearGradient(-Wd / 2, 0, Wd / 2, 0); gr.addColorStop(0, sombrear(cor, 0.7)); gr.addColorStop(0.5, cor); gr.addColorStop(1, sombrear(cor, 0.6));
+  g.fillStyle = gr; rrect(-Wd / 2, -L / 2, Wd, L, 6); g.fill();
+  if (v.tipo === 'policia' && !v.morto) { g.fillStyle = '#f2f2f2'; g.fillRect(-Wd / 2 + 2, -L / 2 + 15, Wd - 4, L - 30); }
+  if (v.tipo === 'onibus' || v.tipo === 'caminhao') { g.fillStyle = sombrear(cor, 1.15); g.fillRect(-Wd / 2 + 3, -L / 2 + 14, Wd - 6, L - 20); g.fillStyle = '#1b2430'; g.fillRect(-Wd / 2 + 3, -L / 2 + 3, Wd - 6, 9); }
+  else {
+    g.fillStyle = '#1b2430'; rrect(-Wd / 2 + 3, -L / 2 + 8, Wd - 6, 9, 3); g.fill(); rrect(-Wd / 2 + 4, L / 2 - 14, Wd - 8, 6, 2); g.fill();
+    g.fillStyle = v.tipo === 'policia' ? '#202020' : sombrear(cor, 1.12); rrect(-Wd / 2 + 4, -L / 2 + 18, Wd - 8, L - 33, 3); g.fill();
+  }
+  if (v.tipo === 'taxi' && !v.morto) { g.fillStyle = '#222'; g.fillRect(-6, -3, 12, 6); }
+  if (v.tipo === 'policia' && !v.morto) { const on = Math.floor(v.pisca * 6) % 2; g.fillStyle = on ? '#ff2a2a' : '#661010'; g.fillRect(-Wd / 2 + 3, -4, Wd / 2 - 3, 6); g.fillStyle = on ? '#103066' : '#2a6aff'; g.fillRect(0, -4, Wd / 2 - 3, 6); }
+  if (!v.morto) { g.fillStyle = '#fff6d0'; g.fillRect(-Wd / 2 + 2, -L / 2, 5, 3); g.fillRect(Wd / 2 - 7, -L / 2, 5, 3); g.fillStyle = (v.vf || 0) < -5 || v.freando ? '#ff5050' : '#a02020'; g.fillRect(-Wd / 2 + 2, L / 2 - 3, 5, 3); g.fillRect(Wd / 2 - 7, L / 2 - 3, 5, 3); }
+  g.restore();
+}
+function desenharPedestre(p) {
+  g.save(); g.translate(p.x, p.y);
+  if (p.caido > 0) { g.rotate(p.fase); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.ellipse(2, 3, 9, 5, 0, 0, 7); g.fill(); g.fillStyle = p.cor; g.beginPath(); g.ellipse(0, 0, 9, 4, 0, 0, 7); g.fill(); g.fillStyle = p.pele; g.beginPath(); g.arc(9, 0, 3, 0, 7); g.fill(); g.restore(); return; }
+  const a = Math.atan2(p.vy || 0.01, p.vx || 0.01), passo = Math.sin(p.fase * 10) * 3;
+  g.rotate(a);
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(2, 3, 6, 0, 7); g.fill();
+  g.fillStyle = '#222'; g.fillRect(-2 + passo, -4, 4, 2); g.fillRect(-2 - passo, 2, 4, 2);
+  g.fillStyle = p.cor; g.beginPath(); g.ellipse(0, 0, 4, 6, 0, 0, 7); g.fill();
+  g.fillStyle = p.pele; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill();
+  g.restore();
+}
+function desenharPredio(p) {
+  const k = p.alt * 0.0011;
+  const ox = (p.x + p.w / 2 - cam.x) * k, oy = (p.y + p.h / 2 - cam.y) * k;
+  const pts = [[p.x, p.y], [p.x + p.w, p.y], [p.x + p.w, p.y + p.h], [p.x, p.y + p.h]], top = pts.map(([a, b]) => [a + ox, b + oy]);
+  const noite = clima.noite;
+  for (let i = 0; i < 4; i++) {
+    const a = pts[i], b = pts[(i + 1) % 4], c = top[(i + 1) % 4], d = top[i];
+    // só paredes voltadas para a câmera
+    const nx = [0, 1, 0, -1][i], ny = [-1, 0, 1, 0][i];
+    if (nx * ox + ny * oy >= 0) continue;
+    g.fillStyle = sombrear(p.cor, [0.75, 0.55, 0.4, 0.62][i] * (1 - noite * 0.45));
+    g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.lineTo(...c); g.lineTo(...d); g.closePath(); g.fill();
+    let s = p.jan + i * 97;
+    g.fillStyle = noite > 0.3 ? 'rgba(255,214,140,.9)' : 'rgba(170,200,230,.5)';
+    for (let t = 0.15; t < 0.95; t += 0.2) for (let u = 0.12; u < 0.95; u += 0.14) { s = (s * 16807) % 2147483647; if (s % 3 === 0) continue; const px = a[0] + (b[0] - a[0]) * u + (d[0] - a[0]) * t, py = a[1] + (b[1] - a[1]) * u + (d[1] - a[1]) * t; g.fillRect(px - 2, py - 1.5, 4, 3); }
+  }
+  const [tx, ty] = top[0];
+  g.fillStyle = sombrear(p.teto, 1 - noite * 0.5); g.fillRect(tx, ty, p.w, p.h);
+  g.strokeStyle = 'rgba(0,0,0,.45)'; g.lineWidth = 3; g.strokeRect(tx + 1.5, ty + 1.5, p.w - 3, p.h - 3);
+  g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1; g.strokeRect(tx + 6, ty + 6, p.w - 12, p.h - 12);
+  for (const [a, b, c] of p.det) { const dx = tx + 10 + a * (p.w - 46), dy = ty + 10 + b * (p.h - 36); if (c < 0.5) { g.fillStyle = '#8c9096'; g.fillRect(dx, dy, 24, 16); g.fillStyle = '#5e6268'; g.beginPath(); g.arc(dx + 12, dy + 8, 5, 0, 7); g.fill(); } else { g.fillStyle = '#6b4a32'; g.beginPath(); g.arc(dx + 11, dy + 11, 10, 0, 7); g.fill(); } }
+}
+
+function desenhar(dt) {
+  const z = cam.z, sx = (Math.random() - 0.5) * tremor, sy = (Math.random() - 0.5) * tremor;
+  g.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cam.x * z + sx), DPR * (H / 2 - cam.y * z + sy));
+  const x0 = cam.x - W / 2 / z - 60, y0 = cam.y - H / 2 / z - 60, x1 = cam.x + W / 2 / z + 60, y1 = cam.y + H / 2 / z + 60;
+  // chão
+  g.fillStyle = PAT.calcada; g.fillRect(x0, y0, x1 - x0, y1 - y0);
+  for (const q of quadras) if (q.x < x1 && q.x + q.w > x0 && q.y < y1 && q.y + q.h > y0 && q.tipo === 'parque') { g.fillStyle = PAT.grama; g.fillRect(q.x + CAL, q.y + CAL, q.w - 2 * CAL, q.h - 2 * CAL); }
+  g.fillStyle = PAT.asfalto;
+  for (let k = 0; k <= NB; k++) { const p = roadPos(k); if (p + RW > y0 && p < y1) g.fillRect(x0, p, x1 - x0, RW); if (p + RW > x0 && p < x1) g.fillRect(p, y0, RW, y1 - y0); }
+  g.strokeStyle = '#5a5d63'; g.lineWidth = 2;
+  for (let k = 0; k <= NB; k++) { const p = roadPos(k); g.beginPath(); g.moveTo(x0, p); g.lineTo(x1, p); g.moveTo(x0, p + RW); g.lineTo(x1, p + RW); g.moveTo(p, y0); g.lineTo(p, y1); g.moveTo(p + RW, y0); g.lineTo(p + RW, y1); g.stroke(); }
+  // faixas amarelas tracejadas fora dos cruzamentos
+  g.strokeStyle = '#d8b13a'; g.lineWidth = 2.5; g.setLineDash([22, 16]);
+  for (let k = 0; k <= NB; k++) {
+    const c = roadCentro(k);
+    for (let s = 0; s < NB; s++) { const a = roadPos(s) + RW + 6, b = roadPos(s + 1) - 6; if (c > y0 && c < y1 && b > x0 && a < x1) { g.beginPath(); g.moveTo(a, c); g.lineTo(b, c); g.stroke(); } if (c > x0 && c < x1 && b > y0 && a < y1) { g.beginPath(); g.moveTo(c, a); g.lineTo(c, b); g.stroke(); } }
+  }
+  g.setLineDash([]);
+  // faixas de pedestre
+  g.fillStyle = 'rgba(225,225,225,.7)';
+  for (let i = 0; i <= NB; i++) for (let j = 0; j <= NB; j++) {
+    const px = roadPos(i), py = roadPos(j); if (px > x1 || px + RW < x0 || py > y1 || py + RW < y0) continue;
+    for (let s = 0; s < 8; s++) { if (py > 0) g.fillRect(px + 8 + s * 14, py - 18, 7, 14); if (py + RW < MUNDO) g.fillRect(px + 8 + s * 14, py + RW + 4, 7, 14); if (px > 0) g.fillRect(px - 18, py + 8 + s * 14, 14, 7); if (px + RW < MUNDO) g.fillRect(px + RW + 4, py + 8 + s * 14, 14, 7); }
+  }
+  // oficinas
+  for (const o of oficinas) { g.fillStyle = '#ffd23f'; g.fillRect(o.x - o.w / 2, o.y - o.h / 2, o.w, o.h); g.fillStyle = '#1a1c20'; for (let s = 0; s < 6; s++) g.fillRect(o.x - o.w / 2 + 4 + s * 15, o.y - o.h / 2 + 4, 8, o.h - 8); g.fillStyle = '#fff'; g.font = '700 12px Inter, sans-serif'; g.textAlign = 'center'; g.fillText('PINTURA', o.x, o.y - o.h / 2 - 6); }
+  // marcas no chão
+  for (const m of marcas) {
+    if (m.tipo === 'pneu') { g.strokeStyle = `rgba(10,10,10,${Math.min(0.5, m.vida / 20)})`; g.lineWidth = 4; g.beginPath(); g.moveTo(m.x0, m.y0); g.lineTo(m.x1, m.y1); g.stroke(); }
+    else { const gr = g.createRadialGradient(m.x, m.y, 2, m.x, m.y, m.r); gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(m.x - m.r, m.y - m.r, m.r * 2, m.r * 2); }
+  }
+  for (const p of pedestres) if (p.x > x0 && p.x < x1 && p.y > y0 && p.y < y1) desenharPedestre(p);
+  for (const v of [...carros, ...policia]) if (v.x > x0 - 60 && v.x < x1 + 60 && v.y > y0 - 60 && v.y < y1 + 60) desenharCarro(v);
+  if (estado !== 'menu') desenharCarro(jog);
+  // fogo e fumaça
+  for (const v of [...carros, ...policia, jog]) {
+    if (v.fogo > 0 || (!v.morto && v.vida < 30 && v.vida > 0)) {
+      if (Math.random() < 0.5) particulas.push({ x: v.x + (Math.random() - 0.5) * 14, y: v.y + (Math.random() - 0.5) * 14, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 30, vida: 1.2, max: 1.2, fumaca: true, r: 8 + Math.random() * 8 });
+      if (v.fogo > 0) { const gr = g.createRadialGradient(v.x, v.y, 3, v.x, v.y, 46); gr.addColorStop(0, 'rgba(255,220,120,.9)'); gr.addColorStop(0.4, 'rgba(255,110,30,.6)'); gr.addColorStop(1, 'rgba(255,60,0,0)'); g.fillStyle = gr; g.beginPath(); g.arc(v.x, v.y, 46, 0, 7); g.fill(); }
+    }
+  }
+  for (const p of particulas) {
+    const a = Math.max(0, p.vida / p.max);
+    if (p.onda) { g.strokeStyle = `rgba(255,180,60,${a})`; g.lineWidth = 8; g.beginPath(); g.arc(p.x, p.y, p.onda * (1 - a * 0.8), 0, 7); g.stroke(); continue; }
+    g.fillStyle = p.fumaca ? `rgba(50,50,54,${a * 0.45})` : p.cor; g.globalAlpha = p.fumaca ? 1 : a;
+    g.beginPath(); g.arc(p.x, p.y, p.fumaca ? p.r * (1.6 - a) : p.r, 0, 7); g.fill(); g.globalAlpha = 1;
+  }
+  // prédios e árvores por cima
+  for (const p of predios) if (p.x < x1 + 100 && p.x + p.w > x0 - 100 && p.y < y1 + 100 && p.y + p.h > y0 - 100) desenharPredio(p);
+  for (const a of arvores) if (a.x > x0 - 40 && a.x < x1 + 40 && a.y > y0 - 40 && a.y < y1 + 40) { g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.arc(a.x + 6, a.y + 8, a.r, 0, 7); g.fill(); const gr = g.createRadialGradient(a.x - 5, a.y - 5, 2, a.x, a.y, a.r); gr.addColorStop(0, sombrear('#5a8a3a', 1 - clima.noite * 0.5)); gr.addColorStop(1, sombrear('#2a4a1e', 1 - clima.noite * 0.5)); g.fillStyle = gr; g.beginPath(); g.arc(a.x, a.y, a.r, 0, 7); g.fill(); }
+
+  // ----- luz, noite, neblina, chuva (em coordenadas de tela) -----
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if (clima.noite > 0.02) {
+    gl.globalCompositeOperation = 'source-over'; gl.clearRect(0, 0, W, H);
+    gl.fillStyle = `rgba(5,8,25,${0.78 * clima.noite})`; gl.fillRect(0, 0, W, H);
+    gl.globalCompositeOperation = 'destination-out';
+    const farol = (v, alcance) => { const [x, y] = toTela(v.x, v.y), a = v.ang, r = alcance * z; const gr = gl.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); gl.fillStyle = gr; gl.beginPath(); gl.moveTo(x, y); gl.arc(x, y, r, a - 0.42, a + 0.42); gl.closePath(); gl.fill(); const g2 = gl.createRadialGradient(x, y, 2, x, y, 40 * z); g2.addColorStop(0, 'rgba(0,0,0,.8)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); gl.fillStyle = g2; gl.fillRect(x - 40 * z, y - 40 * z, 80 * z, 80 * z); };
+    for (const v of [jog, ...carros, ...policia]) if (!v.morto) { const [x, y] = toTela(v.x, v.y); if (x > -300 && x < W + 300 && y > -300 && y < H + 300) farol(v, v === jog ? 260 : 170); }
+    for (const p of postes) { const [x, y] = toTela(p.x, p.y); if (x < -150 || y < -150 || x > W + 150 || y > H + 150) continue; const gr = gl.createRadialGradient(x, y, 2, x, y, 110 * z); gr.addColorStop(0, 'rgba(0,0,0,.85)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); gl.fillStyle = gr; gl.fillRect(x - 110 * z, y - 110 * z, 220 * z, 220 * z); }
+    for (const v of [...carros, ...policia]) if (v.fogo > 0) { const [x, y] = toTela(v.x, v.y); const gr = gl.createRadialGradient(x, y, 2, x, y, 140 * z); gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); gl.fillStyle = gr; gl.fillRect(x - 140 * z, y - 140 * z, 280 * z, 280 * z); }
+    g.drawImage(luz, 0, 0, W, H);
+    // brilho das sirenes
+    for (const v of policia) if (!v.morto) { const [x, y] = toTela(v.x, v.y); const on = Math.floor(v.pisca * 6) % 2; const gr = g.createRadialGradient(x, y, 2, x, y, 70 * z); gr.addColorStop(0, on ? 'rgba(255,40,40,.35)' : 'rgba(40,110,255,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - 70 * z, y - 70 * z, 140 * z, 140 * z); }
+  }
+  if (clima.neblina > 0.02) { const gr = g.createRadialGradient(W / 2, H / 2, 80, W / 2, H / 2, Math.max(W, H) * 0.55); gr.addColorStop(0, `rgba(200,205,210,${0.1 * clima.neblina})`); gr.addColorStop(1, `rgba(200,205,210,${0.85 * clima.neblina})`); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+  if (clima.chuva > 0.02) {
+    g.fillStyle = `rgba(20,30,50,${0.22 * clima.chuva})`; g.fillRect(0, 0, W, H);
+    while (gotas.length < 360) gotas.push({ x: Math.random() * W, y: Math.random() * H, l: 8 + Math.random() * 12, v: 700 + Math.random() * 400 });
+    g.strokeStyle = `rgba(200,215,235,${0.4 * clima.chuva})`; g.lineWidth = 1; g.beginPath();
+    for (const d of gotas) { d.y += d.v * dt; d.x += d.v * 0.3 * dt; if (d.y > H) { d.y = -20; d.x = Math.random() * W; } if (d.x > W) d.x -= W; g.moveTo(d.x, d.y); g.lineTo(d.x + d.l * 0.3, d.y + d.l); }
+    g.stroke();
+  }
+  const vin = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75); vin.addColorStop(0, 'rgba(0,0,0,0)'); vin.addColorStop(1, 'rgba(0,0,0,.45)'); g.fillStyle = vin; g.fillRect(0, 0, W, H);
+}
+
+// mini-mapa
+const mapa = $('mapa'), gm = mapa.getContext('2d');
+function desenharMapa() {
+  const S = 300, esc = 0.09; gm.clearRect(0, 0, S, S);
+  gm.save(); gm.translate(S / 2, S / 2); gm.scale(esc, esc); gm.translate(-jog.x, -jog.y);
+  gm.fillStyle = 'rgba(70,72,78,.9)'; for (let k = 0; k <= NB; k++) { gm.fillRect(0, roadPos(k), MUNDO, RW); gm.fillRect(roadPos(k), 0, RW, MUNDO); }
+  gm.fillStyle = '#ffd23f'; for (const o of oficinas) gm.fillRect(o.x - 80, o.y - 60, 160, 120);
+  for (const v of policia) if (!v.morto) { gm.fillStyle = Math.floor(v.pisca * 4) % 2 ? '#ff3030' : '#3070ff'; gm.beginPath(); gm.arc(v.x, v.y, 60, 0, 7); gm.fill(); }
+  gm.restore();
+  gm.save(); gm.translate(S / 2, S / 2); gm.rotate(jog.ang + Math.PI / 2); gm.fillStyle = '#fff'; gm.beginPath(); gm.moveTo(0, -14); gm.lineTo(9, 10); gm.lineTo(-9, 10); gm.closePath(); gm.fill(); gm.restore();
+}
+
+// ================= Atualização =================
+function atualizar(dt) {
+  tempoJogo += dt; hora = (hora + dt / 120) % 24;
+  // clima: mistura suave
+  climaT -= dt; if (climaT <= 0) mudarClima(Math.floor(Math.random() * CLIMAS.length));
+  for (const k of ['noite', 'chuva', 'neblina', 'grip']) clima[k] += (climaAlvo[k] - clima[k]) * Math.min(1, dt * 0.25);
+  clima.nome = climaAlvo.nome;
+  // jogador
+  const esq = tecla['a'] || tecla['arrowleft'] || botao.esq, dir = tecla['d'] || tecla['arrowright'] || botao.dir;
+  const fr = tecla['s'] || tecla['arrowdown'] || botao.freio, ac = tecla['w'] || tecla['arrowup'] || botao.acel;
+  const fm = tecla[' '] || botao.freiomao;
+  if (!jog.morto) {
+    const vf = jog.vx * Math.cos(jog.ang) + jog.vy * Math.sin(jog.ang);
+    jog.freando = fr && vf > 10;
+    const derrapa = dirigir(jog, ac ? 1 : fr ? -1 : 0, (dir ? 1 : 0) - (esq ? 1 : 0), fm, dt, grip());
+    if (derrapa > 70 || (fr && Math.abs(vf) > 120)) { const fx = Math.cos(jog.ang), fy = Math.sin(jog.ang), rx = -fy * 9, ry = fx * 9, bx = jog.x - fx * 16, by = jog.y - fy * 16; for (const s of [-1, 1]) marcas.push({ tipo: 'pneu', x0: bx + rx * s, y0: by + ry * s, x1: bx + rx * s - jog.vx * dt, y1: by + ry * s - jog.vy * dt, vida: 20 }); }
+    const imp = colidirPredios(jog);
+    if (imp > 90) { jog.vida -= (imp - 90) * 0.06; tremor = Math.min(12, tremor + imp / 50); somBatida(imp); }
+    if (motor && som) motor.o.frequency.value = 40 + Math.abs(vf) * 0.25 + (ac ? 15 : 0);
+  }
+  // trânsito
+  for (const v of carros) { if (v.morto) { v.vx *= Math.exp(-3 * dt); v.vy *= Math.exp(-3 * dt); v.x += v.vx * dt; v.y += v.vy * dt; v.fogo = Math.max(0, v.fogo - dt); } else iaTransito(v, dt); colidirPredios(v); }
+  for (const v of policia) { if (v.morto) { v.vx *= Math.exp(-3 * dt); v.vy *= Math.exp(-3 * dt); v.x += v.vx * dt; v.y += v.vy * dt; v.fogo = Math.max(0, v.fogo - dt); } else iaPolicia(v, dt); colidirPredios(v); }
+  colidirCarros([jog, ...carros, ...policia]);
+  for (const v of [...carros, ...policia]) if (!v.morto && v.vida <= 0) explodir(v);
+  if (!jog.morto && jog.vida <= 0) { explodir(jog); return fimDeJogo('CARRO DESTRUÍDO', 'Seu carro pegou fogo.'); }
+  // pedestres
+  for (const p of pedestres) {
+    p.fase += dt;
+    if (p.caido > 0) { p.caido -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-4 * dt); p.vy *= Math.exp(-4 * dt); if (p.caido <= 0) p.fuga = 2; continue; }
+    const dj = Math.hypot(p.x - jog.x, p.y - jog.y), vj = Math.hypot(jog.vx, jog.vy);
+    for (const v of [jog, ...carros, ...policia]) {
+      const vv = Math.hypot(v.vx, v.vy);
+      if (vv > 60 && Math.hypot(p.x - v.x, p.y - v.y) < v.Wd / 2 + 6) { derrubar(p, v.vx * 0.7, v.vy * 0.7, v === jog); break; }
+    }
+    if (p.caido > 0) continue;
+    if (dj < 110 && vj > 120 && p.fuga <= 0) { p.fuga = 1.6; const a = Math.atan2(p.y - jog.y, p.x - jog.x) + (Math.random() - 0.5); p.vx = Math.cos(a) * 140; p.vy = Math.sin(a) * 140; if (Math.random() < 0.3) caos(5, 0.5, p.x, p.y, 'SUSTO'); }
+    if (p.fuga > 0) { p.fuga -= dt; p.x += p.vx * dt; p.y += p.vy * dt; for (const b of prediosPerto(p.x, p.y)) if (p.x > b.x && p.x < b.x + b.w && p.y > b.y && p.y < b.y + b.h) { p.x -= p.vx * dt; p.y -= p.vy * dt; p.vx *= -1; p.vy *= -1; } continue; }
+    // caminha pela calçada da quadra
+    const per = 2 * (p.q.w + p.q.h);
+    const lados = [p.q.w, p.q.h, p.q.w, p.q.h];
+    p.t += p.vel * dt / lados[p.lado];
+    if (p.t >= 1) { p.t = 0; p.lado = (p.lado + 1) % 4; }
+    const [nx, ny] = p.per(p.lado, p.t);
+    if (Math.hypot(nx - p.x, ny - p.y) > 30) { p.x += (nx - p.x) * Math.min(1, dt * 1.5); p.y += (ny - p.y) * Math.min(1, dt * 1.5); p.vx = nx - p.x; p.vy = ny - p.y; }
+    else { p.vx = (nx - p.x) / dt; p.vy = (ny - p.y) / dt; p.x = nx; p.y = ny; }
+  }
+  // repõe trânsito longe do jogador
+  const lim = Math.max(W, H) * 1.9;
+  carros = carros.filter(v => Math.hypot(v.x - jog.x, v.y - jog.y) < lim || (v.morto && v.fogo > 0));
+  while (carros.filter(v => !v.morto).length < 24) { const v = novoTransito(true); if (!v) break; carros.push(v); }
+  for (const p of pedestres) if (Math.hypot(p.x - jog.x, p.y - jog.y) > lim) Object.assign(p, novoPedestre());
+  // polícia
+  const nivel = procurado();
+  policia = policia.filter(v => Math.hypot(v.x - jog.x, v.y - jog.y) < lim * 1.2 && !(v.morto && v.fogo <= 0 && Math.hypot(v.x - jog.x, v.y - jog.y) > Math.max(W, H)));
+  const vivas = policia.filter(v => !v.morto);
+  if (vivas.length < nivel && Math.random() < dt * 0.8) { const v = novaViatura(); if (v) policia.push(v); }
+  if (nivel === 0) for (const v of vivas) if (Math.hypot(v.x - jog.x, v.y - jog.y) > Math.max(W, H) * 0.8) policia.splice(policia.indexOf(v), 1);
+  // calor cai quando ninguém te vê
+  semEvento += dt;
+  const vista = vivas.some(v => Math.hypot(v.x - jog.x, v.y - jog.y) < 380);
+  if (semEvento > 5) calor = Math.max(0, calor - (vista ? 0.4 : 3.5) * dt);
+  // preso: parado com viatura em cima
+  const encostada = vivas.some(v => Math.hypot(v.x - jog.x, v.y - jog.y) < 60);
+  const vel = Math.hypot(jog.vx, jog.vy);
+  if (nivel > 0 && encostada && vel < 40) { buscaT += dt; if (buscaT > 2.5) return fimDeJogo('PRESO!', 'A polícia te cercou e te prendeu.'); } else buscaT = Math.max(0, buscaT - dt * 2);
+  if (buscaT > 0.6) aviso('SAIA DAÍ! ' + Math.ceil(2.5 - buscaT), 300);
+  // oficina de pintura
+  for (const o of oficinas) if (Math.abs(jog.x - o.x) < o.w / 2 + 10 && Math.abs(jog.y - o.y) < o.h / 2 + 10 && (nivel > 0 || jog.vida < 100)) {
+    if (o.espera > 0) continue;
+    if (dinheiro >= 2000) { dinheiro -= 2000; calor = 0; jog.vida = 100; o.espera = 5; for (const v of policia) v.desiste = true; policia = policia.filter(v => v.morto); aviso('CARRO NOVO EM FOLHA!', 2000); }
+    else { o.espera = 3; aviso('PRECISA DE $ 2.000', 1500); }
+  }
+  for (const o of oficinas) o.espera = Math.max(0, (o.espera || 0) - dt);
+  // combos e efeitos
+  comboT -= dt; if (comboT <= 0) combo = 0;
+  tremor = Math.max(0, tremor - dt * 30);
+  for (const p of particulas) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= Math.exp(-2 * dt); p.vy *= Math.exp(-2 * dt); p.vida -= dt; }
+  particulas = particulas.filter(p => p.vida > 0).slice(-500);
+  for (const m of marcas) m.vida -= dt; marcas = marcas.filter(m => m.vida > 0).slice(-600);
+  // câmera
+  const zAlvo = Math.min(1, Math.max(0.62, (Math.min(W, H) < 600 ? 0.75 : 1) - Math.hypot(jog.vx, jog.vy) / 1400));
+  cam.z += (zAlvo - cam.z) * Math.min(1, dt * 2);
+  cam.x += (jog.x + jog.vx * 0.35 - cam.x) * Math.min(1, dt * 4); cam.y += (jog.y + jog.vy * 0.35 - cam.y) * Math.min(1, dt * 4);
+  // seta para a oficina mais próxima
+  let melhor = null, md = 1e9; for (const o of oficinas) { const d = Math.hypot(o.x - jog.x, o.y - jog.y); if (d < md) { md = d; melhor = o; } }
+  $('setaSvg').style.transform = `rotate(${Math.atan2(melhor.y - jog.y, melhor.x - jog.x) + Math.PI / 2}rad)`;
+  $('setaDist').textContent = Math.round(md / 10) + ' m';
+  atualizarHUD(); desenharMapa();
+}
+
+function fimDeJogo(titulo, texto) {
+  estado = 'fim';
+  const rec = ler('recorde', 0), novo = dinheiro > rec;
+  if (novo) salvar('recorde', Math.floor(dinheiro));
+  $('tFim').textContent = titulo;
+  $('fimTx').textContent = `${texto} Você causou $ ${Math.floor(dinheiro).toLocaleString('pt-BR')} de caos em ${Math.floor(tempoJogo / 60)}min ${Math.floor(tempoJogo % 60)}s.` + (novo ? ' NOVO RECORDE!' : ` Recorde: $ ${rec.toLocaleString('pt-BR')}.`);
+  setTimeout(() => $('dlgFim').classList.add('on'), 1300);
+}
+
+// ================= Laço =================
+let ultimo = performance.now();
+function loop(agora) {
+  const dt = Math.min(0.04, (agora - ultimo) / 1000); ultimo = agora;
+  if (estado === 'jogando') atualizar(dt);
+  else if (estado === 'fim') { for (const p of particulas) { p.x += p.vx * dt; p.y += p.vy * dt; p.vida -= dt; } particulas = particulas.filter(p => p.vida > 0); }
+  if (estado === 'menu') { cam.x += 40 * dt; cam.y += 25 * dt; if (cam.x > MUNDO - 600) cam.x = 600; if (cam.y > MUNDO - 600) cam.y = 600; }
+  if (estado !== 'pausa') desenhar(dt);
+  requestAnimationFrame(loop);
+}
+// cena de fundo do menu
+jog = novoVeiculo('esportivo', 0, 0, 0); jog.morto = false;
+carros = []; policia = []; pedestres = []; particulas = []; marcas = [];
+clima = { ...CLIMAS[3] }; climaAlvo = clima; cam.x = 1200; cam.y = 1100; cam.z = 0.8;
+const rec = ler('recorde', 0); if (rec) $('recorde').textContent = `Recorde: $ ${rec.toLocaleString('pt-BR')}`;
+requestAnimationFrame(loop);
+window.__caos = { estado: () => estado, jog: () => jog, dinheiro: () => dinheiro, procurado, policia: () => policia.length, carros: () => carros.length, clima: () => clima.nome, mudarClima, calor: v => { calor = v; } };
+}
+</script>
+</body>
+</html>
