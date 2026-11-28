@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Xadrez · Jogos</title>
+<meta name="description" content="Xadrez 3D clássico contra o computador, com 5 níveis de dificuldade.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: dark; --ouro: #e8c77a; --creme: #f3e9d6; --suave: #cbb89a; --linha: rgba(232,199,122,.22); --caixa: rgba(0,0,0,.28); }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: radial-gradient(ellipse at 40% 35%, #4a3424 0%, #2a1c13 55%, #160e09 100%); color: var(--creme); font: 15px/1.4 'Inter', system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+.sim { font-family: "Segoe UI Symbol", "DejaVu Sans", "Noto Sans Symbols2", serif; line-height: 1; }
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 2px solid var(--ouro); outline-offset: 2px; }
+
+.app { position: fixed; inset: 0; display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto minmax(0, 1fr); grid-template-areas: "topo topo" "palco painel"; }
+.topo { grid-area: topo; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 20px; }
+.topo h1 { margin: 0; font: 700 32px/1.05 'Playfair Display', Georgia, serif; letter-spacing: .5px; }
+.topo .grupo { display: flex; gap: 8px; min-width: 150px; justify-content: flex-end; }
+.topo .grupo:first-child { justify-content: flex-start; }
+.bt { min-height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid rgba(232,199,122,.45); background: rgba(20,12,7,.5); display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; color: var(--creme); font-size: 14px; font-weight: 500; }
+.bt:hover { border-color: var(--ouro); }
+.bt.ouro { background: var(--ouro); color: #241811; border-color: var(--ouro); font-weight: 600; }
+.bt[disabled] { opacity: .45; cursor: default; }
+
+.palco { grid-area: palco; position: relative; }
+#cena { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
+#ultimo { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font: 600 20px 'Playfair Display', Georgia, serif; color: var(--ouro); text-shadow: 0 2px 10px rgba(0,0,0,.6); pointer-events: none; opacity: 0; transition: opacity .3s; white-space: nowrap; }
+#ultimo.on { opacity: 1; }
+
+.painel { grid-area: painel; overflow-y: auto; padding: 4px 20px 20px 0; display: flex; flex-direction: column; gap: 12px; }
+.card { border-radius: 10px; background: var(--caixa); border: 1px solid var(--linha); padding: 12px 14px; }
+.jogador { display: flex; align-items: center; gap: 12px; }
+.av { width: 44px; height: 44px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 32px; flex: none; }
+.cpu .av { background: #1d1a17; color: var(--ouro); }
+.voce .av { background: #fbf6ea; color: #3f2615; }
+.jogador .nome { font-weight: 600; font-size: 16px; }
+.jogador .sub { font-size: 13px; color: var(--suave); }
+.jogador .info { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.jogador.ativo { border-color: rgba(232,199,122,.6); background: rgba(232,199,122,.1); }
+.pensando { font-size: 13px; color: var(--ouro); display: none; align-items: center; gap: 6px; }
+.pensando.on { display: inline-flex; }
+.pensando i { width: 6px; height: 6px; border-radius: 50%; background: var(--ouro); animation: pisca 1s infinite; }
+.pensando i:nth-child(2) { animation-delay: .2s; } .pensando i:nth-child(3) { animation-delay: .4s; }
+@keyframes pisca { 0%,100% { opacity: .2; } 50% { opacity: 1; } }
+.rot { font-size: 12px; font-weight: 600; letter-spacing: 1.5px; color: var(--ouro); margin-bottom: 8px; display: block; }
+.niveis .grade { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.niv { min-height: 48px; border-radius: 8px; border: 1px solid rgba(232,199,122,.35); background: transparent; font-size: 11px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 2px; }
+.niv b { font-size: 15px; }
+.niv.on { background: var(--ouro); color: #241811; border-color: var(--ouro); }
+.lances .lista { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); row-gap: 3px; font-size: 15px; max-height: 210px; overflow-y: auto; }
+.lances .n { color: #a8977c; }
+.lances .ult { background: rgba(232,199,122,.3); border-radius: 4px; padding: 0 6px; justify-self: start; }
+.lances .vazio { grid-column: 1 / -1; color: var(--suave); font-size: 14px; }
+.status { font-size: 15px; border-color: rgba(232,199,122,.45); background: rgba(232,199,122,.1); }
+.status.alerta { border-color: #e0705a; background: rgba(224,112,90,.15); }
+.acoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.acoes .bt { flex-direction: column; min-height: 56px; padding: 4px; font-size: 13px; gap: 3px; }
+.ajustes { display: flex; gap: 8px; }
+.ajustes .bt { flex: 1; font-size: 13px; }
+
+/* ---------- Diálogos ---------- */
+.modal { position: fixed; inset: 0; z-index: 20; background: rgba(10,6,3,.72); display: none; align-items: center; justify-content: center; padding: 16px; }
+.modal.on { display: flex; }
+.dlg { width: min(440px, 100%); max-height: 100%; overflow-y: auto; border-radius: 14px; background: radial-gradient(ellipse at 50% 0%, #3a2a1e 0%, #241811 80%); border: 1px solid rgba(232,199,122,.35); box-shadow: 0 30px 80px rgba(0,0,0,.6); padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.dlg h2 { margin: 0; font: 700 30px/1.1 'Playfair Display', Georgia, serif; }
+.dlg p { margin: 0; color: var(--suave); }
+.dlg .cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.fechar { width: 44px; height: 44px; border: 0; background: none; color: var(--creme); display: flex; align-items: center; justify-content: center; flex: none; }
+.cores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.opc { min-height: 64px; border-radius: 10px; border: 1px solid rgba(232,199,122,.35); background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 500; }
+.opc.on { border: 2px solid var(--ouro); background: rgba(232,199,122,.15); font-weight: 600; }
+.opc .sim { font-size: 26px; }
+.listaNiv { display: flex; flex-direction: column; gap: 8px; }
+.nivOp { min-height: 58px; border-radius: 10px; border: 1px solid rgba(232,199,122,.3); background: rgba(0,0,0,.22); display: flex; align-items: center; gap: 12px; padding: 8px 12px; text-align: left; }
+.nivOp .num { width: 34px; height: 34px; border-radius: 50%; background: rgba(232,199,122,.15); color: var(--ouro); display: flex; align-items: center; justify-content: center; font-weight: 700; flex: none; }
+.nivOp .tx { display: flex; flex-direction: column; gap: 2px; }
+.nivOp .tx b { font-size: 15px; }
+.nivOp .tx span { font-size: 12px; color: var(--suave); }
+.nivOp .vit { margin-left: auto; font-size: 12px; color: var(--suave); white-space: nowrap; }
+.nivOp.on { border: 2px solid var(--ouro); background: rgba(232,199,122,.15); }
+.nivOp.on .num { background: var(--ouro); color: #241811; }
+.promo { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.promo .opc { min-height: 84px; }
+.promo .sim { font-size: 40px; }
+.linha2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.linha2 .bt { min-height: 50px; }
+
+/* ---------- Celular ---------- */
+@media (max-width: 899px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto auto; grid-template-areas: "topo" "cpu" "palco" "voce" "status" "lances" "acoes"; padding-bottom: env(safe-area-inset-bottom); }
+  .topo { padding: 6px 10px; }
+  .topo h1 { font-size: 26px; }
+  .topo .grupo { min-width: 0; }
+  .topo .txt { display: none; }
+  .topo .bt { padding: 0 11px; }
+  .painel { display: contents; }
+  .niveis, .ajustesCard { display: none; }
+  .cpu { grid-area: cpu; margin: 0 12px; padding: 8px 12px; }
+  .voce { grid-area: voce; margin: 0 12px; padding: 8px 12px; }
+  .status { grid-area: status; margin: 8px 12px 0; padding: 8px 12px; font-size: 14px; }
+  .lances { grid-area: lances; margin: 6px 12px 0; padding: 0; background: none; border: 0; }
+  .lances .rot { display: none; }
+  .lances .lista { display: flex; gap: 10px; overflow-x: auto; white-space: nowrap; max-height: none; font-size: 13px; color: var(--suave); padding: 2px 0; scrollbar-width: none; }
+  .lances .lista::-webkit-scrollbar { display: none; }
+  .lances .n { color: #8f7f66; }
+  .lances .ult { color: var(--creme); }
+  .acoes { grid-area: acoes; margin: 8px 12px 12px; }
+  .av { width: 38px; height: 38px; font-size: 26px; }
+  .jogador .nome { font-size: 15px; }
+  .jogador .sub { font-size: 12px; }
+  #ultimo { font-size: 17px; top: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topo">
+    <div class="grupo">
+      <a class="bt" href="../../" aria-label="Voltar ao site">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span class="txt">Voltar</span>
+      </a>
+    </div>
+    <h1>Xadrez</h1>
+    <div class="grupo">
+      <button class="bt" id="btnSom" aria-pressed="false" aria-label="Som">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path id="ondaSom" d="M15.5 8.5a5 5 0 0 1 0 7"/><path id="xSom" d="M16 9l5 6M21 9l-5 6"/></svg><span class="txt" id="somTxt">Som</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="palco">
+    <canvas id="cena" aria-label="Tabuleiro de xadrez em 3D. Toque numa peça e depois na casa de destino."></canvas>
+    <div id="ultimo"></div>
+  </div>
+
+  <aside class="painel">
+    <div class="card jogador cpu" id="cardCpu">
+      <div class="av sim">♚</div>
+      <div class="info"><span class="nome">Computador</span><span class="sub" id="cpuSub">Nível 3 · Médio</span></div>
+      <span class="pensando" id="pensando"><i></i><i></i><i></i></span>
+    </div>
+
+    <div class="card niveis">
+      <span class="rot">NÍVEL DE DIFICULDADE</span>
+      <div class="grade" id="gradeNiveis"></div>
+    </div>
+
+    <div class="card lances">
+      <span class="rot">LANCES</span>
+      <div class="lista" id="lista"></div>
+    </div>
+
+    <div class="card status" id="status" role="status" aria-live="polite">Escolha como quer jogar.</div>
+
+    <div class="acoes">
+      <button class="bt" id="btnNova"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8c77a" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Nova</button>
+      <button class="bt" id="btnDesfazer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8c77a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Desfazer</button>
+      <button class="bt" id="btnDica"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8c77a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5V16h8v-2.5A6 6 0 0 0 12 3z"/></svg>Dica</button>
+      <button class="bt" id="btnVirar"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e8c77a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg>Virar</button>
+    </div>
+
+    <div class="card jogador voce" id="cardVoce">
+      <div class="av sim" id="voceAv">♔</div>
+      <div class="info"><span class="nome" id="voceNome">Você · brancas</span><span class="sub" id="voceSub">Vitórias neste nível: 0</span></div>
+    </div>
+
+    <div class="ajustes ajustesCard">
+      <button class="bt" id="btnQualidade">Gráficos: alta qualidade</button>
+    </div>
+  </aside>
+</div>
+
+<!-- Nova partida -->
+<div class="modal" id="dlgNova" role="dialog" aria-modal="true" aria-labelledby="tNova">
+  <div class="dlg">
+    <div class="cab">
+      <div><h2 id="tNova">Nova partida</h2><p>Escolha suas peças e o nível do computador.</p></div>
+      <button class="fechar" id="fecharNova" aria-label="Fechar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div>
+      <span class="rot">JOGAR COM</span>
+      <div class="cores">
+        <button class="opc" data-cor="w"><span class="sim" style="color:#fbf6ea">♔</span>Brancas</button>
+        <button class="opc" data-cor="b"><span class="sim" style="color:#1d1a17;text-shadow:0 0 1px #e8c77a">♚</span>Pretas</button>
+        <button class="opc" data-cor="?"><span style="font-size:22px;line-height:26px;color:#e8c77a">?</span>Sortear</button>
+      </div>
+    </div>
+    <div>
+      <span class="rot">NÍVEL DO COMPUTADOR</span>
+      <div class="listaNiv" id="listaNiv"></div>
+    </div>
+    <button class="bt ouro" id="btnComecar" style="min-height:54px;font-size:16px">Começar partida</button>
+  </div>
+</div>
+
+<!-- Promoção -->
+<div class="modal" id="dlgPromo" role="dialog" aria-modal="true" aria-labelledby="tPromo">
+  <div class="dlg">
+    <h2 id="tPromo">Promover o peão</h2>
+    <p>Escolha a peça que vai entrar no lugar do peão.</p>
+    <div class="promo" id="opcPromo"></div>
+  </div>
+</div>
+
+<!-- Fim de jogo -->
+<div class="modal" id="dlgFim" role="dialog" aria-modal="true" aria-labelledby="tFim">
+  <div class="dlg" style="text-align:center">
+    <div class="sim" id="fimIcone" style="font-size:64px;color:#e8c77a">♔</div>
+    <h2 id="tFim">Você venceu!</h2>
+    <p id="fimTexto"></p>
+    <div class="linha2">
+      <button class="bt" id="btnVer">Ver tabuleiro</button>
+      <button class="bt ouro" id="btnNovaFim">Nova partida</button>
+    </div>
+  </div>
+</div>
+
+<script src="motor.js"></script>
+<script src="three.min.js"></script>
+<script>
+{
+const { Xadrez, buscar, NIVEIS, nomeCasa, casa } = window.Motor;
+const T = THREE;
+const $ = id => document.getElementById(id);
+
+// ================= Preferências =================
+const ler = (k, d) => { try { const v = localStorage.getItem('xadrez-' + k); return v === null ? d : JSON.parse(v); } catch { return d; } };
+const salvar = (k, v) => { try { localStorage.setItem('xadrez-' + k, JSON.stringify(v)); } catch {} };
+const NOMES = ['Iniciante', 'Fácil', 'Médio', 'Difícil', 'Mestre'];
+const DESCR = ['Joga sem estratégia. Bom para aprender os movimentos.', 'Enxerga capturas simples, mas deixa peças soltas.', 'Pensa alguns lances à frente.', 'Calcula mais fundo e pune erros.', 'O mais forte. Pensa bem antes de cada lance.'];
+let nivel = ler('nivel', 3), corEscolhida = ler('cor', 'w'), vitorias = ler('vitorias', {});
+const leve = /Android|iPhone|iPad/i.test(navigator.userAgent) && (navigator.hardwareConcurrency || 8) <= 4;
+let qualidade = ler('qualidade', leve ? 'baixa' : 'alta');
+
+// ================= Cena 3D =================
+const cv = $('cena');
+const renderer = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+renderer.outputEncoding = T.sRGBEncoding;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 0.92;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+const scene = new T.Scene();
+const camera = new T.PerspectiveCamera(34, 1, 0.1, 100);
+let sujo = true;
+const pedir = () => { sujo = true; };
+
+{
+  const env = new T.Scene();
+  env.add(new T.Mesh(new T.BoxGeometry(30, 20, 30), new T.MeshBasicMaterial({ color: 0x2a1a10, side: T.BackSide })));
+  const painel = (w, h, c, p) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: c, side: T.DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); env.add(m); };
+  painel(14, 6, 0xfff0d8, [6, 9, 6]); painel(8, 4, 0xbfcfff, [-9, 5, -4]); painel(10, 3, 0x7a5030, [0, 2, -12]);
+  scene.environment = new T.PMREMGenerator(renderer).fromScene(env, 0.04).texture;
+}
+scene.add(new T.HemisphereLight(0xfff1dc, 0x3a2412, 0.45));
+const sol = new T.DirectionalLight(0xffe6c4, 1.6);
+sol.position.set(5, 11, 6);
+sol.shadow.mapSize.set(2048, 2048);
+Object.assign(sol.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 30 });
+sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.02;
+scene.add(sol);
+const contra = new T.DirectionalLight(0xa8b8ff, 0.25); contra.position.set(-6, 5, -5); scene.add(contra);
+
+function madeira(base, veio, escala, semente) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.fillStyle = base; g.fillRect(0, 0, 256, 256);
+  let s = semente; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let i = 0; i < 70; i++) {
+    const y0 = rnd() * 256, amp = 2 + rnd() * 6 * escala, fr = 0.01 + rnd() * 0.03, fa = rnd() * 6;
+    g.strokeStyle = veio; g.globalAlpha = 0.05 + rnd() * 0.12; g.lineWidth = 0.6 + rnd() * 1.8; g.beginPath();
+    for (let x = 0; x <= 256; x += 4) { const y = y0 + Math.sin(x * fr + fa) * amp + Math.sin(x * 0.11 + fa) * 0.8; x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
+const texClara = [1, 2, 3, 4].map(i => madeira('#e6cb9b', '#9b7444', 1, i * 97));
+const texEscura = [1, 2, 3, 4].map(i => madeira('#8b5a35', '#3b2213', 1.2, i * 131));
+const texMoldura = madeira('#4a2b17', '#1e1008', 1.5, 777); texMoldura.repeat.set(3, 3);
+
+const mesa = new T.Mesh(new T.CircleGeometry(30, 64), new T.MeshStandardMaterial({ color: 0x120a06, roughness: 0.95, envMapIntensity: 0.25 }));
+mesa.rotation.x = -Math.PI / 2; mesa.position.y = -0.42; mesa.receiveShadow = true; scene.add(mesa);
+const moldura = new T.Mesh(new T.BoxGeometry(9.5, 0.42, 9.5), new T.MeshPhysicalMaterial({ map: texMoldura, roughness: 0.42, clearcoat: 0.6, clearcoatRoughness: 0.35 }));
+moldura.position.y = -0.21; moldura.castShadow = moldura.receiveShadow = true; scene.add(moldura);
+{
+  const c = document.createElement('canvas'); c.width = c.height = 1024;
+  const g = c.getContext('2d'), u = 1024 / 9.5, m = (9.5 - 8) / 2 * u;
+  g.fillStyle = '#d9b46a'; g.font = '600 34px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (let i = 0; i < 8; i++) { const p = m + (i + 0.5) * u; g.fillText('abcdefgh'[i], p, 1024 - m / 2); g.fillText(String(8 - i), m / 2, p); g.save(); g.translate(p, m / 2); g.rotate(Math.PI); g.fillText('abcdefgh'[i], 0, 0); g.restore(); g.save(); g.translate(1024 - m / 2, p); g.rotate(Math.PI); g.fillText(String(8 - i), 0, 0); g.restore(); }
+  const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding;
+  const p = new T.Mesh(new T.PlaneGeometry(9.5, 9.5), new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.5, metalness: 0.3 }));
+  p.rotation.x = -Math.PI / 2; p.position.y = 0.002; scene.add(p);
+}
+const X = f => f - 3.5, Z = r => 4.5 - r, TOPO = 0.05;
+const pos3 = s => new T.Vector3(X(s & 7), TOPO, Z((s >> 4) + 1));
+for (let f = 0; f < 8; f++) for (let r = 1; r <= 8; r++) {
+  const clara = (f + r) % 2 === 1;
+  const tex = (clara ? texClara : texEscura)[(f * 3 + r) % 4].clone();
+  tex.needsUpdate = true; tex.rotation = (f + r) % 2 ? 0 : Math.PI / 2; tex.offset.set(f * 0.13, r * 0.21);
+  const c = new T.Mesh(new T.BoxGeometry(1, 0.05, 1), new T.MeshPhysicalMaterial({ map: tex, roughness: 0.38, clearcoat: 0.5, clearcoatRoughness: 0.25 }));
+  c.position.set(X(f), 0.025, Z(r)); c.receiveShadow = true; scene.add(c);
+}
+
+// ---------- Marcadores ----------
+const marca = (cor, op) => new T.MeshBasicMaterial({ color: cor, transparent: true, opacity: op, depthWrite: false });
+const matUltimo = marca(0xe8c77a, 0.3), matSel = marca(0xf2d38a, 0.55), matDica = marca(0x7fc8ff, 0.45), matPonto = marca(0x1a0f08, 0.35), matAnel = marca(0x1a0f08, 0.4);
+function plano(mat) { const m = new T.Mesh(new T.PlaneGeometry(0.98, 0.98), mat); m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m; }
+const ultimos = [plano(matUltimo), plano(matUltimo)], selec = plano(matSel), dicas = [plano(matDica), plano(matDica)];
+const xeque = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,60,40,.95)'); gr.addColorStop(0.6, 'rgba(220,40,20,.45)'); gr.addColorStop(1, 'rgba(200,30,10,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const m = new T.Mesh(new T.PlaneGeometry(1.2, 1.2), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2; m.visible = false; scene.add(m); return m;
+})();
+const geoPonto = new T.CircleGeometry(0.14, 28), geoAnel = new T.RingGeometry(0.38, 0.47, 36);
+const pontos = [];
+function limparPontos() { pontos.forEach(p => scene.remove(p)); pontos.length = 0; }
+function mostrarPontos(lances) {
+  limparPontos();
+  const feitos = new Set();
+  for (const m of lances) {
+    if (feitos.has(m.para)) continue; feitos.add(m.para);
+    const cap = !!m.cap, p = new T.Mesh(cap ? geoAnel : geoPonto, cap ? matAnel : matPonto);
+    const v = pos3(m.para); p.rotation.x = -Math.PI / 2; p.position.set(v.x, TOPO + 0.004, v.z);
+    scene.add(p); pontos.push(p);
+  }
+}
+const colocar = (m, s) => { const v = pos3(s); m.position.set(v.x, TOPO + 0.003, v.z); m.visible = true; };
+
+// ---------- Peças ----------
+const BASE = [[0, 0], [0.36, 0], [0.375, 0.035], [0.36, 0.075], [0.3, 0.1], [0.31, 0.13], [0.26, 0.16]];
+const arco = (cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return [Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const PERFIS = {
+  p: [...BASE, [0.18, 0.21], [0.13, 0.38], [0.11, 0.45], [0.18, 0.47], [0.18, 0.5], [0.09, 0.53], ...arco(0.65, 0.15, -1.05, Math.PI / 2, 10)],
+  r: [...BASE, [0.23, 0.21], [0.19, 0.55], [0.25, 0.6], [0.26, 0.8], [0.2, 0.8], [0.2, 0.74], [0, 0.74]],
+  b: [...BASE, [0.2, 0.21], [0.12, 0.52], [0.21, 0.56], [0.21, 0.59], [0.11, 0.62], [0.15, 0.7], [0.165, 0.78], [0.14, 0.88], [0.08, 0.96], [0.035, 1.0], ...arco(1.04, 0.055, -1.3, Math.PI / 2, 6)],
+  q: [...BASE, [0.25, 0.21], [0.15, 0.64], [0.25, 0.7], [0.25, 0.73], [0.15, 0.76], [0.19, 0.9], [0.24, 0.95], [0.2, 0.97], [0.1, 1.0], ...arco(1.06, 0.07, -1.2, Math.PI / 2, 6)],
+  k: [...BASE, [0.26, 0.21], [0.16, 0.7], [0.26, 0.76], [0.26, 0.79], [0.16, 0.82], [0.21, 1.0], [0.15, 1.05], [0, 1.05]],
+  n: [...BASE, [0.25, 0.21], [0.23, 0.3], [0, 0.3]]
+};
+const geoms = {};
+for (const k in PERFIS) geoms[k] = new T.LatheGeometry(PERFIS[k].map(([x, y]) => new T.Vector2(Math.max(0, x), y)), 48);
+const cabeca = (() => {
+  const s = new T.Shape();
+  s.moveTo(-0.2, 0.28); s.lineTo(0.2, 0.28); s.quadraticCurveTo(0.2, 0.5, 0.06, 0.6);
+  s.lineTo(0.3, 0.7); s.quadraticCurveTo(0.38, 0.78, 0.3, 0.86); s.lineTo(0.09, 1.0); s.lineTo(0.05, 1.1); s.lineTo(-0.04, 0.99);
+  s.quadraticCurveTo(-0.24, 0.9, -0.22, 0.6); s.quadraticCurveTo(-0.24, 0.42, -0.2, 0.28);
+  const g = new T.ExtrudeGeometry(s, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.035, bevelSegments: 4, curveSegments: 16 });
+  g.translate(0, 0, -0.1); return g;
+})();
+const geoAmeia = new T.BoxGeometry(0.11, 0.09, 0.12), geoBola = new T.SphereGeometry(0.035, 12, 8), geoCruzV = new T.BoxGeometry(0.07, 0.26, 0.07), geoCruzH = new T.BoxGeometry(0.2, 0.07, 0.07);
+const matB = new T.MeshPhysicalMaterial({ color: 0xeedfc0, roughness: 0.34, clearcoat: 0.55, clearcoatRoughness: 0.28, sheen: 0.2 });
+const matP = new T.MeshPhysicalMaterial({ color: 0x140c08, roughness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.16, envMapIntensity: 0.7 });
+const grupoPecas = new T.Group(); scene.add(grupoPecas);
+
+function criarPeca(tipo, branca) {
+  const mat = branca ? matB : matP, g = new T.Group();
+  const add = (geo, x = 0, y = 0, z = 0) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+  add(geoms[tipo]);
+  if (tipo === 'n') add(cabeca).rotation.y = branca ? Math.PI : 0;
+  if (tipo === 'r') for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; add(geoAmeia, Math.cos(a) * 0.2, 0.845, Math.sin(a) * 0.2).rotation.y = -a; }
+  if (tipo === 'q') for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; add(geoBola, Math.cos(a) * 0.21, 0.98, Math.sin(a) * 0.21); }
+  if (tipo === 'k') { add(geoCruzV, 0, 1.18); add(geoCruzH, 0, 1.2); }
+  g.scale.setScalar(1.05);
+  grupoPecas.add(g);
+  return g;
+}
+
+let pecas = new Map(); // casa (0x88) -> grupo 3D
+let fora = [];           // peças capturadas ao lado do tabuleiro
+const vagaFora = { w: 0, b: 0 };
+function posFora(branca, n) {
+  const col = Math.floor(n / 8), i = n % 8;
+  return new T.Vector3(branca ? -5.45 - col * 0.8 : 5.45 + col * 0.8, -0.42, branca ? -3.2 + i * 0.85 : 3.2 - i * 0.85);
+}
+
+// recria todas as peças a partir da posição do motor (início, desfazer)
+function sincronizar() {
+  grupoPecas.clear(); pecas = new Map(); fora = []; vagaFora.w = vagaFora.b = 0;
+  const conta = { w: { p: 8, n: 2, b: 2, r: 2, q: 1 }, b: { p: 8, n: 2, b: 2, r: 2, q: 1 } };
+  for (let s = 0; s < 128; s++) {
+    if (s & 0x88) { s += 7; continue; }
+    const p = jogo.t[s]; if (!p) continue;
+    const tipo = p.toLowerCase(), branca = p !== tipo, c = branca ? 'w' : 'b';
+    const g = criarPeca(tipo, branca); g.position.copy(pos3(s)); pecas.set(s, g);
+    if (tipo !== 'k') { if (conta[c][tipo] > 0) conta[c][tipo]--; else conta[c].p--; }
+  }
+  for (const c of ['w', 'b']) for (const tipo of ['q', 'r', 'b', 'n', 'p']) for (let i = 0; i < Math.max(0, conta[c][tipo]); i++) {
+    const g = criarPeca(tipo, c === 'w'); g.position.copy(posFora(c === 'w', vagaFora[c]++)); fora.push(g);
+  }
+  const ult = jogo.pilha[jogo.pilha.length - 1];
+  ultimos.forEach(u => (u.visible = false));
+  if (ult) { colocar(ultimos[0], ult.m.de); colocar(ultimos[1], ult.m.para); }
+  atualizarXeque(); pedir();
+}
+
+// ---------- Animações ----------
+const anims = [];
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const animar = (dur, passo, fim) => anims.push({ t0: performance.now(), dur, passo, fim });
+function anel(v) {
+  const m = new T.Mesh(new T.RingGeometry(0.28, 0.36, 40), marca(0xfff0d0, 0.35));
+  m.rotation.x = -Math.PI / 2; m.position.set(v.x, TOPO + 0.005, v.z); scene.add(m);
+  animar(450, k => { m.scale.setScalar(1 + k * 0.6); m.material.opacity = 0.35 * (1 - k); }, () => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); });
+}
+function voar(obj, a, b, atraso, aoPousar) {
+  const dist = a.distanceTo(b), altura = 0.35 + Math.min(0.5, dist * 0.07), dir = new T.Vector3().subVectors(b, a).normalize(), dur = 420 + dist * 45;
+  setTimeout(() => animar(dur, k => {
+    const e = ease(k);
+    obj.position.lerpVectors(a, b, e); obj.position.y = a.y + (b.y - a.y) * e + Math.sin(Math.PI * e) * altura;
+    const inc = Math.sin(Math.PI * k) * 0.14; obj.rotation.x = dir.z * inc; obj.rotation.z = -dir.x * inc;
+  }, () => {
+    obj.position.copy(b); obj.rotation.set(0, 0, 0);
+    animar(160, k => obj.scale.set(1.05, 1.05 * (1 - Math.sin(Math.PI * k) * 0.035), 1.05));
+    aoPousar && aoPousar();
+  }), atraso);
+  return atraso + dur + 160;
+}
+function animarLance(m) {
+  const eu = m.peca === m.peca.toUpperCase() ? 'w' : 'b';
+  let dur = 0;
+  const casaVitima = m.flag === 'e' ? m.para + (eu === 'w' ? -16 : 16) : (m.cap ? m.para : -1);
+  if (casaVitima >= 0 && pecas.has(casaVitima)) {
+    const v = pecas.get(casaVitima); pecas.delete(casaVitima);
+    const branca = eu === 'b', destino = posFora(branca, vagaFora[branca ? 'w' : 'b']++);
+    fora.push(v);
+    voar(v, v.position.clone(), destino, 200);
+  }
+  const obj = pecas.get(m.de); pecas.delete(m.de); pecas.set(m.para, obj);
+  dur = voar(obj, pos3(m.de), pos3(m.para), 0, () => {
+    anel(pos3(m.para)); toc(!!m.cap);
+    if (m.promo) {
+      grupoPecas.remove(obj);
+      const nova = criarPeca(m.promo, eu === 'w'); nova.position.copy(pos3(m.para)); nova.scale.setScalar(0.01);
+      pecas.set(m.para, nova);
+      animar(280, k => nova.scale.setScalar(1.05 * ease(k)));
+    }
+  });
+  if (m.flag === 'k' || m.flag === 'q') {
+    const rde = m.flag === 'k' ? m.para + 1 : m.para - 2, rpara = m.flag === 'k' ? m.para - 1 : m.para + 1;
+    const torre = pecas.get(rde); pecas.delete(rde); pecas.set(rpara, torre);
+    dur = Math.max(dur, voar(torre, pos3(rde), pos3(rpara), 240, () => toc(false)));
+  }
+  colocar(ultimos[0], m.de); colocar(ultimos[1], m.para);
+  return dur + 300;
+}
+
+// ---------- Som discreto ----------
+let audio = null, somLigado = ler('som', false);
+function toc(forte) {
+  if (!somLigado || !audio) return;
+  const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'sine'; o.frequency.setValueAtTime(forte ? 210 : 260, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.12);
+  g.gain.setValueAtTime(forte ? 0.35 : 0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.18);
+  const buf = audio.createBuffer(1, audio.sampleRate * 0.05, audio.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  const n = audio.createBufferSource(), f = audio.createBiquadFilter(), gn = audio.createGain();
+  n.buffer = buf; f.type = 'bandpass'; f.frequency.value = 1800; gn.gain.value = forte ? 0.3 : 0.18;
+  n.connect(f).connect(gn).connect(audio.destination); n.start(t);
+}
+function desenharSom() {
+  $('ondaSom').style.display = somLigado ? '' : 'none'; $('xSom').style.display = somLigado ? 'none' : '';
+  $('somTxt').textContent = somLigado ? 'Som ligado' : 'Som desligado'; $('btnSom').setAttribute('aria-pressed', somLigado);
+}
+$('btnSom').onclick = () => {
+  somLigado = !somLigado; salvar('som', somLigado);
+  if (somLigado) { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch { somLigado = false; } }
+  desenharSom();
+};
+const acordarSom = () => { if (somLigado && !audio) { try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch {} } };
+addEventListener('pointerdown', acordarSom, { once: true });
+
+// ---------- Qualidade gráfica ----------
+function aplicarQualidade() {
+  const alta = qualidade === 'alta';
+  renderer.setPixelRatio(alta ? Math.min(2, devicePixelRatio || 1) : 1);
+  renderer.shadowMap.enabled = alta; sol.castShadow = alta;
+  scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+  $('btnQualidade').textContent = alta ? 'Gráficos: alta qualidade' : 'Gráficos: modo leve';
+  dimensionar();
+}
+$('btnQualidade').onclick = () => { qualidade = qualidade === 'alta' ? 'baixa' : 'alta'; salvar('qualidade', qualidade); aplicarQualidade(); };
+
+// ---------- Câmera ----------
+const cam = { base: 0, az: 0, pol: 0.82, raio: 15, alvoAz: 0, alvoPol: 0.82, alvoRaio: 15 };
+let ajusteRaio = 1, retrato = false;
+function dimensionar() {
+  const w = cv.clientWidth, h = cv.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+  const era = retrato; retrato = camera.aspect < 1;
+  ajusteRaio = retrato ? Math.min(2.8, 1.07 / camera.aspect) : Math.max(1.08, 1.38 / camera.aspect);
+  if (retrato !== era) { cam.alvoPol = retrato ? 0.5 : 0.82; }
+  pedir();
+}
+new ResizeObserver(dimensionar).observe(cv);
+
+// ---------- Toque e clique ----------
+const toques = new Map();
+let arrasto = null, pinca = 0, inicio = null;
+const ray = new T.Raycaster(), ndc = new T.Vector2(), planoTab = new T.Plane(new T.Vector3(0, 1, 0), -TOPO);
+cv.addEventListener('pointerdown', e => { toques.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); arrasto = [e.clientX, e.clientY]; inicio = [e.clientX, e.clientY]; });
+cv.addEventListener('pointermove', e => {
+  if (!toques.has(e.pointerId)) return;
+  toques.set(e.pointerId, [e.clientX, e.clientY]);
+  if (toques.size === 2) {
+    const [p1, p2] = [...toques.values()], d = Math.hypot(p1[0] - p2[0], p1[1] - p2[1]);
+    if (pinca) cam.alvoRaio = Math.min(20, Math.max(9, cam.alvoRaio * pinca / d));
+    pinca = d; inicio = null; return;
+  }
+  if (!arrasto) return;
+  if (inicio && Math.hypot(e.clientX - inicio[0], e.clientY - inicio[1]) > 8) inicio = null;
+  if (!inicio) {
+    cam.alvoAz = Math.max(cam.base - 0.9, Math.min(cam.base + 0.9, cam.alvoAz - (e.clientX - arrasto[0]) * 0.005));
+    cam.alvoPol = Math.max(0.35, Math.min(1.15, cam.alvoPol - (e.clientY - arrasto[1]) * 0.004));
+  }
+  arrasto = [e.clientX, e.clientY];
+});
+cv.addEventListener('pointerup', e => {
+  if (inicio && toques.size === 1) clicar(e.clientX, e.clientY);
+  toques.delete(e.pointerId); pinca = 0; if (!toques.size) { arrasto = null; inicio = null; }
+});
+cv.addEventListener('pointercancel', e => { toques.delete(e.pointerId); pinca = 0; arrasto = null; inicio = null; });
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.alvoRaio = Math.min(20, Math.max(9, cam.alvoRaio + e.deltaY * 0.01)); }, { passive: false });
+
+function casaNoPonto(x, y) {
+  const r = cv.getBoundingClientRect();
+  ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  let peca = -1, plano = -1;
+  const hit = ray.intersectObjects([...pecas.values()], true)[0];
+  if (hit) { let o = hit.object; while (o.parent && o.parent !== grupoPecas) o = o.parent; for (const [s, g] of pecas) if (g === o) peca = s; }
+  const p = new T.Vector3();
+  if (ray.ray.intersectPlane(planoTab, p)) {
+    const f = Math.round(p.x + 3.5), rk = Math.round(4.5 - p.z) - 1;
+    if (f >= 0 && f <= 7 && rk >= 0 && rk <= 7) plano = rk * 16 + f;
+  }
+  return { peca, plano };
+}
+
+// ================= Partida =================
+let jogo = new Xadrez(), jogador = 'w', historico = [], chaves = [], fim = null, pensando = false, ocupado = false;
+let selecionada = -1, lancesSel = [], pedidoId = 0, ultimoTxtT = null;
+
+let worker = null;
+try { worker = new Worker('motor.js'); worker.onerror = () => { worker = null; }; } catch { worker = null; }
+const pendentes = new Map();
+if (worker) worker.onmessage = e => { const cb = pendentes.get(e.data.id); pendentes.delete(e.data.id); cb && cb(e.data.lance); };
+function pensar(nivelBusca, cb) {
+  const id = ++pedidoId, fen = jogo.fen();
+  if (worker) { pendentes.set(id, cb); worker.postMessage({ id, fen, nivel: nivelBusca }); }
+  else setTimeout(() => { const m = buscar(fen, NIVEIS[nivelBusca]); cb(m && { de: m.de, para: m.para, promo: m.promo || null }); }, 30);
+  return id;
+}
+
+function sanDe(m) {
+  let s;
+  if (m.flag === 'k') s = 'O-O';
+  else if (m.flag === 'q') s = 'O-O-O';
+  else {
+    const L = { n: 'C', b: 'B', r: 'T', q: 'D', k: 'R' }, tipo = m.peca.toLowerCase();
+    if (tipo === 'p') s = (m.cap ? 'abcdefgh'[m.de & 7] + 'x' : '') + nomeCasa(m.para) + (m.promo ? '=' + L[m.promo] : '');
+    else {
+      s = L[tipo];
+      const outros = jogo.legais().filter(x => x.para === m.para && x.peca === m.peca && x.de !== m.de);
+      if (outros.length) {
+        if (!outros.some(x => (x.de & 7) === (m.de & 7))) s += 'abcdefgh'[m.de & 7];
+        else if (!outros.some(x => (x.de >> 4) === (m.de >> 4))) s += (m.de >> 4) + 1;
+        else s += nomeCasa(m.de);
+      }
+      s += (m.cap ? 'x' : '') + nomeCasa(m.para);
+    }
+  }
+  jogo.fazer(m);
+  const xq = jogo.emXeque(), mate = xq && !jogo.legais().length;
+  jogo.desfazer();
+  return s + (mate ? '#' : xq ? '+' : '');
+}
+
+function jogar(m) {
+  const san = sanDe(m);
+  jogo.fazer(m);
+  historico.push(san); chaves.push(jogo.chave());
+  desselecionar(); dicas.forEach(d => (d.visible = false));
+  ocupado = true; xeque.visible = false;
+  const dur = animarLance(m);
+  const n = Math.ceil(historico.length / 2);
+  $('ultimo').textContent = historico.length % 2 ? `${n}. ${san}` : `${n}… ${san}`;
+  $('ultimo').classList.add('on'); clearTimeout(ultimoTxtT); ultimoTxtT = setTimeout(() => $('ultimo').classList.remove('on'), 2200);
+  atualizarLista();
+  setTimeout(() => { ocupado = false; depoisDoLance(); }, dur);
+}
+
+function atualizarXeque() {
+  xeque.visible = false;
+  for (const c of ['w', 'b']) if (jogo.emXeque(c)) { const v = pos3(jogo.reis[c]); xeque.position.set(v.x, TOPO + 0.006, v.z); xeque.visible = true; }
+  pedir();
+}
+
+function verificarFim() {
+  const leg = jogo.legais();
+  if (!leg.length) return jogo.emXeque() ? { vencedor: jogo.vez === 'w' ? 'b' : 'w', motivo: 'Xeque-mate' } : { vencedor: null, motivo: 'Afogamento: o rei não está em xeque, mas não há lance possível.' };
+  if (jogo.materialInsuficiente()) return { vencedor: null, motivo: 'Material insuficiente: ninguém consegue dar xeque-mate.' };
+  if (jogo.meio >= 100) return { vencedor: null, motivo: 'Regra dos 50 lances sem captura nem lance de peão.' };
+  const k = chaves[chaves.length - 1];
+  if (k && chaves.filter(x => x === k).length >= 3) return { vencedor: null, motivo: 'A mesma posição se repetiu três vezes.' };
+  return null;
+}
+
+function depoisDoLance() {
+  atualizarXeque();
+  fim = verificarFim();
+  if (fim) return encerrar();
+  atualizarPainel();
+  if (jogo.vez !== jogador) vezDoComputador();
+}
+
+function vezDoComputador() {
+  pensando = true; atualizarPainel();
+  const t0 = performance.now(), nivelAgora = nivel;
+  const id = pensar(nivelAgora, l => {
+    if (id !== pedidoId || !pensando) return;
+    const espera = Math.max(0, (nivelAgora === 1 ? 500 : 700) - (performance.now() - t0));
+    setTimeout(() => {
+      if (id !== pedidoId || !pensando) return;
+      pensando = false;
+      const m = l && jogo.legais().find(x => x.de === l.de && x.para === l.para && (x.promo || null) === (l.promo || null));
+      if (m) jogar(m); else atualizarPainel();
+    }, espera);
+  });
+}
+
+function encerrar() {
+  pensando = false; desselecionar(); atualizarPainel();
+  const venceu = fim.vencedor === jogador;
+  if (venceu) { vitorias[nivel] = (vitorias[nivel] || 0) + 1; salvar('vitorias', vitorias); }
+  $('fimIcone').textContent = fim.vencedor ? (venceu ? '♔' : '♚') : '½';
+  $('tFim').textContent = fim.vencedor ? (venceu ? 'Você venceu!' : 'O computador venceu') : 'Empate';
+  $('fimTexto').textContent = fim.vencedor
+    ? `${fim.motivo} em ${Math.ceil(historico.length / 2)} lances, contra o nível ${nivel} (${NOMES[nivel - 1]}).` + (venceu ? ` Vitórias neste nível: ${vitorias[nivel]}.` : ' Que tal tentar de novo?')
+    : fim.motivo;
+  atualizarPainel();
+  setTimeout(() => $('dlgFim').classList.add('on'), 900);
+}
+
+// ---------- Seleção ----------
+function desselecionar() { selecionada = -1; lancesSel = []; selec.visible = false; limparPontos(); pedir(); }
+function clicar(x, y) {
+  if (fim || ocupado || pensando || jogo.vez !== jogador) return;
+  const { peca, plano } = casaNoPonto(x, y);
+  // prioridade: destino válido (pela peça tocada ou pela casa), depois selecionar peça própria
+  let s = -1;
+  for (const c of [peca, plano]) if (c >= 0 && lancesSel.some(m => m.para === c)) { s = c; break; }
+  if (s < 0) s = peca >= 0 && jogo.t[peca] && (jogo.t[peca] === jogo.t[peca].toUpperCase() ? 'w' : 'b') === jogador ? peca : plano;
+  if (s < 0) return desselecionar();
+  const alvo = lancesSel.filter(m => m.para === s);
+  if (alvo.length) {
+    if (alvo.length > 1) return escolherPromocao(alvo);
+    return jogar(alvo[0]);
+  }
+  const p = jogo.t[s];
+  if (p && (p === p.toUpperCase() ? 'w' : 'b') === jogador && s !== selecionada) {
+    selecionada = s; lancesSel = jogo.legais().filter(m => m.de === s);
+    colocar(selec, s); mostrarPontos(lancesSel); pedir();
+    const g = pecas.get(s);
+    if (g) animar(220, k => { g.position.y = TOPO + Math.sin(Math.PI * k) * 0.12; });
+    return;
+  }
+  desselecionar();
+}
+function escolherPromocao(lances) {
+  const L = { q: ['♛', 'Dama'], r: ['♜', 'Torre'], b: ['♝', 'Bispo'], n: ['♞', 'Cavalo'] };
+  const cor = jogador === 'w' ? 'color:#fbf6ea;text-shadow:0 0 2px #000' : 'color:#1d1a17;text-shadow:0 0 1px #e8c77a';
+  const box = $('opcPromo'); box.innerHTML = '';
+  for (const m of lances) {
+    const b = document.createElement('button'); b.className = 'opc';
+    b.innerHTML = `<span class="sim" style="${cor}">${L[m.promo][0]}</span>${L[m.promo][1]}`;
+    b.onclick = () => { $('dlgPromo').classList.remove('on'); jogar(m); };
+    box.appendChild(b);
+  }
+  $('dlgPromo').classList.add('on');
+}
+
+// ---------- Painel ----------
+function atualizarLista() {
+  const el = $('lista');
+  if (!historico.length) { el.innerHTML = '<span class="vazio">Nenhum lance ainda.</span>'; return; }
+  let h = '';
+  for (let i = 0; i < historico.length; i += 2) {
+    const u1 = i === historico.length - 1 ? ' class="ult"' : '', u2 = i + 1 === historico.length - 1 ? ' class="ult"' : '';
+    h += `<span class="n">${i / 2 + 1}.</span><span${u1}>${historico[i]}</span><span${u2}>${historico[i + 1] || ''}</span>`;
+  }
+  el.innerHTML = h;
+  el.scrollTop = el.scrollHeight; el.scrollLeft = el.scrollWidth;
+}
+function atualizarPainel() {
+  $('cpuSub').textContent = `Nível ${nivel} · ${NOMES[nivel - 1]}`;
+  $('pensando').classList.toggle('on', pensando);
+  $('voceNome').textContent = `Você · ${jogador === 'w' ? 'brancas' : 'pretas'}`;
+  $('voceAv').textContent = jogador === 'w' ? '♔' : '♚';
+  $('voceAv').style.cssText = jogador === 'w' ? '' : 'background:#1d1a17;color:#e8c77a';
+  $('voceSub').textContent = `Vitórias neste nível: ${vitorias[nivel] || 0}`;
+  $('cardCpu').classList.toggle('ativo', !fim && jogo.vez !== jogador);
+  $('cardVoce').classList.toggle('ativo', !fim && jogo.vez === jogador);
+  document.querySelectorAll('.niv').forEach(b => b.classList.toggle('on', +b.dataset.n === nivel));
+  const st = $('status');
+  let txt, alerta = false;
+  if (fim) txt = fim.vencedor ? (fim.vencedor === jogador ? 'Xeque-mate! Você venceu.' : 'Xeque-mate. O computador venceu.') : 'Empate.';
+  else if (pensando) txt = 'O computador está pensando…';
+  else if (jogo.vez === jogador) { alerta = jogo.emXeque(); txt = alerta ? 'Xeque! Proteja o seu rei.' : `Sua vez · ${jogador === 'w' ? 'brancas' : 'pretas'} jogam`; }
+  else txt = 'Vez do computador';
+  st.textContent = txt; st.classList.toggle('alerta', alerta);
+  $('btnDesfazer').disabled = !jogo.pilha.length || ocupado;
+  $('btnDica').disabled = !!fim || jogo.vez !== jogador || pensando;
+}
+
+// níveis no painel
+$('gradeNiveis').innerHTML = NOMES.map((n, i) => `<button class="niv" data-n="${i + 1}" aria-label="Nível ${i + 1}: ${n}"><b>${i + 1}</b>${n}</button>`).join('');
+document.querySelectorAll('.niv').forEach(b => b.onclick = () => {
+  nivel = +b.dataset.n; salvar('nivel', nivel); atualizarPainel();
+});
+
+// ---------- Botões ----------
+$('btnDesfazer').onclick = () => {
+  if (ocupado || !jogo.pilha.length) return;
+  pensando = false; pedidoId++; fim = null;
+  $('dlgFim').classList.remove('on');
+  do { jogo.desfazer(); historico.pop(); chaves.pop(); } while (jogo.pilha.length && jogo.vez !== jogador);
+  desselecionar(); dicas.forEach(d => (d.visible = false));
+  sincronizar(); atualizarLista(); atualizarPainel();
+  if (jogo.vez !== jogador) vezDoComputador();
+};
+$('btnDica').onclick = () => {
+  if (fim || ocupado || pensando || jogo.vez !== jogador) return;
+  $('status').textContent = 'Procurando uma boa jogada…'; $('btnDica').disabled = true;
+  const antes = jogo.pilha.length;
+  pensar('dica', l => {
+    atualizarPainel();
+    if (!l || jogo.pilha.length !== antes) return;
+    colocar(dicas[0], l.de); colocar(dicas[1], l.para); pedir();
+    $('status').textContent = 'Dica: mova a peça da casa azul para a outra casa azul.';
+    let t = 0;
+    animar(2600, k => { matDica.opacity = 0.25 + 0.3 * Math.abs(Math.sin(k * Math.PI * 3)); t = k; }, () => { dicas.forEach(d => (d.visible = false)); matDica.opacity = 0.45; atualizarPainel(); });
+  });
+};
+$('btnVirar').onclick = () => { cam.base += Math.PI; cam.alvoAz = cam.base; pedir(); };
+$('btnNova').onclick = () => abrirNova(true);
+$('btnNovaFim').onclick = () => { $('dlgFim').classList.remove('on'); abrirNova(true); };
+$('btnVer').onclick = () => $('dlgFim').classList.remove('on');
+$('fecharNova').onclick = () => $('dlgNova').classList.remove('on');
+
+// ---------- Nova partida ----------
+let nivelDlg = nivel, corDlg = corEscolhida;
+function desenharNova() {
+  document.querySelectorAll('.cores .opc').forEach(b => b.classList.toggle('on', b.dataset.cor === corDlg));
+  $('listaNiv').innerHTML = NOMES.map((n, i) => `<button class="nivOp${i + 1 === nivelDlg ? ' on' : ''}" data-n="${i + 1}"><span class="num">${i + 1}</span><span class="tx"><b>${n}</b><span>${DESCR[i]}</span></span>${vitorias[i + 1] ? `<span class="vit">${vitorias[i + 1]} vitória${vitorias[i + 1] > 1 ? 's' : ''}</span>` : ''}</button>`).join('');
+  document.querySelectorAll('.nivOp').forEach(b => b.onclick = () => { nivelDlg = +b.dataset.n; desenharNova(); });
+}
+document.querySelectorAll('.cores .opc').forEach(b => b.onclick = () => { corDlg = b.dataset.cor; desenharNova(); });
+function abrirNova(podeFechar) {
+  nivelDlg = nivel; corDlg = corEscolhida;
+  $('fecharNova').style.visibility = podeFechar ? 'visible' : 'hidden';
+  desenharNova(); $('dlgNova').classList.add('on');
+}
+$('btnComecar').onclick = () => {
+  $('dlgNova').classList.remove('on');
+  nivel = nivelDlg; corEscolhida = corDlg; salvar('nivel', nivel); salvar('cor', corEscolhida);
+  novaPartida(corDlg === '?' ? (Math.random() < 0.5 ? 'w' : 'b') : corDlg);
+};
+function novaPartida(cor) {
+  pedidoId++; pensando = false; ocupado = false; fim = null;
+  jogo = new Xadrez(); jogador = cor; historico = []; chaves = [jogo.chave()];
+  desselecionar(); dicas.forEach(d => (d.visible = false));
+  cam.base = cor === 'w' ? 0 : Math.PI; cam.alvoAz = cam.base;
+  sincronizar(); atualizarLista(); atualizarPainel();
+  if (jogo.vez !== jogador) setTimeout(vezDoComputador, 500);
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('fecharNova').style.visibility !== 'hidden') $('dlgNova').classList.remove('on'); });
+
+// ---------- Laço ----------
+function loop(agora) {
+  for (let i = anims.length - 1; i >= 0; i--) {
+    const a = anims[i], k = Math.min(1, (agora - a.t0) / a.dur);
+    a.passo(k); if (k >= 1) { anims.splice(i, 1); a.fim && a.fim(); }
+  }
+  const dAz = cam.alvoAz - cam.az, dPol = cam.alvoPol - cam.pol, dR = cam.alvoRaio - cam.raio;
+  const movendo = Math.abs(dAz) + Math.abs(dPol) + Math.abs(dR) > 0.0005;
+  cam.az += dAz * 0.12; cam.pol += dPol * 0.12; cam.raio += dR * 0.12;
+  if (anims.length || movendo || sujo) {
+    const r = cam.raio * ajusteRaio;
+    camera.position.set(Math.sin(cam.az) * Math.sin(cam.pol) * r, Math.cos(cam.pol) * r, Math.cos(cam.az) * Math.sin(cam.pol) * r);
+    camera.lookAt(0, -0.3, 0);
+    renderer.render(scene, camera);
+    sujo = false;
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- Início ----------
+desenharSom(); aplicarQualidade();
+jogo = new Xadrez(); chaves = [jogo.chave()];
+sincronizar(); atualizarLista(); atualizarPainel();
+requestAnimationFrame(loop);
+abrirNova(false);
+
+// usado só nos testes automáticos
+window.__xadrez = { jogo: () => jogo, fim: () => fim, pensando: () => pensando, ocupado: () => ocupado, historico: () => historico.slice(), jogador: () => jogador,
+  clicarCasa: nome => { const s = casa(nome), v = pos3(s).project(camera), r = cv.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; } };
+}
+</script>
+</body>
+</html>

@@ -13,6 +13,9 @@ Site de jogos simples feitos em HTML, CSS e JavaScript puro, sem instalação e 
 | 2048 | `jogos/2048/` | Setas, WASD ou deslizar o dedo |
 | Neon Blocos | `jogos/neon-blocos/` | Setas, X, Espaço, C, P · botões e gestos no celular |
 | Zumbis do Espaço | `jogos/zumbis-do-espaco/` | WASD + mouse, 1/2/3, G, P · dois controles virtuais no celular (deitado) |
+| Xadrez 3D | `jogos/xadrez/` | Toque/clique na peça e depois na casa · arraste para girar a câmera |
+
+O Xadrez usa a biblioteca [Three.js](https://threejs.org) (r149, licença MIT) para o 3D, e um motor próprio (`jogos/xadrez/motor.js`) para as regras e o computador.
 
 Os recordes ficam salvos no próprio navegador (localStorage).
 
