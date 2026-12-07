@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Damas</title>
+<meta name="theme-color" content="#0f1317">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1317;color:#eef1f4;font:16px/1.5 system-ui,sans-serif;text-align:center}
+  main{padding:24px;max-width:360px;display:flex;flex-direction:column;gap:14px;align-items:center}
+  img{width:120px;height:120px;border-radius:28px}
+  a{display:block;width:100%;padding:16px;border-radius:14px;background:#d8b46a;color:#15110a;font-weight:700;text-decoration:none}
+  small{color:#9aa4af}
+</style>
+</head>
+<body>
+<main>
+  <img src="icon-512.png" alt="">
+  <h1 style="margin:0;font-size:24px">Damas</h1>
+  <p style="margin:0;color:#9aa4af">Regras brasileiras, níveis, golpes cronometrados e treinador IA.</p>
+  <a id="abrir" href="https://claude.ai/artifact/348jLvDUcdo9DM2Akw9Qm5">Abrir o app</a>
+  <small>Para instalar com este ícone: menu do Chrome ⋮ › Adicionar à tela inicial.</small>
+  
+</main>
+<script>
+  // aberto pelo ícone instalado: segue direto para o app
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) location.replace(document.getElementById('abrir').href);
+</script>
+</body>
+</html>
